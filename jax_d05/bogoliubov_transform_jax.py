@@ -45,7 +45,7 @@ def bogoliubov_single_k(H_k: jnp.ndarray, spin_n: int) -> Tuple[jnp.ndarray, jnp
     g = jax.lax.fori_loop(2*spin_n, 4*spin_n, make_g, g)
     
     # Cholesky分解 (upper triangular, 与NumPy版本一致)
-    entest=jnp.linalg.eigvals(H_k)
+    # entest = jnp.linalg.eigvals(H_k)
     # jax.debug.print("输入矩阵H_k的特征值: {entest}", entest=entest)
     
     r_lower = jnp.linalg.cholesky(H_k)  # JAX默认返回下三角
@@ -203,9 +203,9 @@ def Bogoliubov_constraint_jax(omega: float, k1: jnp.ndarray, k2: jnp.ndarray,
 @partial(jax.jit, static_argnums=())
 def get_min_energy_jax(H_k: jnp.ndarray) -> jnp.ndarray:
     
-    # 计算特征值和特征向量 (使用eig以匹配NumPy版本)
-    enk_vals, _ = jnp.linalg.eig(H_k)
-    min_energies = jnp.min(enk_vals.real)
+    # H_k 为厄米矩阵，使用 eigvalsh 仅求实特征值，比 eig 快数倍
+    enk_vals = jnp.linalg.eigvalsh(H_k)
+    min_energies = jnp.min(enk_vals)
     # jax.debug.print("min_energies: {}", min_energies, ordered=True)
 
     return min_energies
@@ -252,33 +252,20 @@ def saddle_point_sum_jax(Ubov: jnp.ndarray, k1: jnp.ndarray, k2: jnp.ndarray,
 
     mat_dim = 4 * spin_n # 哈密顿量矩阵的维度
     nk = Ubov.shape[0]
-    bond_n_eff = min(bond_n, bond_tab.shape[0])
 
-    from Hamiltonian_jax import compute_diag_term, bond_body
+    from Hamiltonian_jax import build_bond_matrix_vec
 
     B_I = jnp.array([1, 0, 0], dtype=jnp.float64)
     A_I = jnp.array([1, 0, 0], dtype=jnp.float64)
     I_0 = jnp.array([0, 0, 0], dtype=jnp.float64)
 
-    # 1. 预计算 lam_template (k无关，只算一次)
-    lam_template = jnp.zeros((1, mat_dim, mat_dim), dtype=jnp.complex128)
-    lam_template = jax.lax.fori_loop(0, spin_n,
-        lambda i, lam_cur: compute_diag_term(i, lam_cur, 1, 1, 0, spin_n, mat_dim),
-        lam_template)
-    lam_template = lam_template[0]  # (mat_dim, mat_dim)
+    # 1. lam_template = I_4 (k无关，只算一次)
+    lam_template = jnp.eye(mat_dim, dtype=jnp.complex128)
 
-    # 2. 预计算所有 k 点的 cc_cur 和 ss_cur
+    # 2. 完全向量化计算所有 k 点的 cc_cur 和 ss_cur（无 fori_loop）
     # 注意：鞍点方程中 J_delta 在 ∂S_0/∂φ 与 ∂G^{-1}/∂φ 中相消，因此此处传 J_tab=None（等效 J=1）
-    def compute_k_hamiltonians(k1_i, k2_i):
-        cc_init = jnp.zeros((1, mat_dim, mat_dim), dtype=jnp.complex128)
-        ss_init = jnp.zeros((1, mat_dim, mat_dim), dtype=jnp.complex128)
-        cc_cur = jax.lax.fori_loop(0, bond_n_eff,
-            lambda b, c: bond_body(b, c, B_I, I_0, bond_tab, spin_n, mat_dim, k1_i, k2_i, None), cc_init)
-        ss_cur = jax.lax.fori_loop(0, bond_n_eff,
-            lambda b, s: bond_body(b, s, I_0, A_I, bond_tab, spin_n, mat_dim, k1_i, k2_i, None), ss_init)
-        return cc_cur[0], ss_cur[0]  # (mat_dim, mat_dim) each
-
-    cc_cur_all, ss_cur_all = jax.vmap(compute_k_hamiltonians)(k1, k2)
+    cc_cur_all = build_bond_matrix_vec(k1, k2, B_I, I_0, bond_tab, bond_n, None)
+    ss_cur_all = build_bond_matrix_vec(k1, k2, I_0, A_I, bond_tab, bond_n, None)
     # cc_cur_all: (nk, mat_dim, mat_dim)
     # ss_cur_all: (nk, mat_dim, mat_dim)
 

@@ -152,7 +152,9 @@ def _compute_local_bubble_sp_for_p(
 ) -> jnp.ndarray:
     """
     计算单个动量 p 处、对整个 omega_array 的鞍点级局域自旋气泡 χ̃^{AB}_{sp, Matsubara}(p, ω+iη)。
-    使用全部 4×4 = 16 组能带对，并在固定 p 下仅做一次 Bogoliubov 变换（复用至全部 ω）。
+    在固定 p 下仅做一次 Bogoliubov 变换（复用至全部 ω）：
+    - finite_temp=True : 计算全部 4×4 = 16 组能带对（含热占据 n_B）
+    - finite_temp=False: 零温快速路径，仅计算 8 组非零粒子-空穴通道（跳过 8 组 Δn=0 通道）
     """
     Ns = k1_all.shape[0]
     kp1 = k1_all + p1
@@ -168,31 +170,33 @@ def _compute_local_bubble_sp_for_p(
     se_k = eng_k * _G_DIAG[None, :]    # (Ns, 4)
     se_kp = eng_kp * _G_DIAG[None, :]  # (Ns, 4)
 
+    # 利用 T_{k+p}^{(a)}、T_k^{(b)} 为秩 1 矩阵的恒等式:
+    # Tr[T_{k+p}^{(a)} opA T_k^{(b)} opB] = g_a g_b <u_{k+p,a}|opA|u_{k,b}> <u_{k,b}|opB|u_{k+p,a}>
+    M_A = jnp.einsum("kra,rs,ksb->kab", jnp.conj(U_kp), opA, U_k)  # (Ns, 4, 4)
+    M_B = jnp.einsum("krb,rs,ksa->kab", jnp.conj(U_k), opB, U_kp)  # (Ns, 4, 4)
+
     if finite_temp:
         nb_k = _safe_bose_occ(beta * se_k)
         nb_kp = _safe_bose_occ(beta * se_kp)
+        # dn_mats[k, a, b] = n_B(se_k[b]) - n_B(se_kp[a])
+        dn_mats = nb_k[:, None, :] - nb_kp[:, :, None]  # (Ns, 4, 4)
+        dE = se_kp[:, :, None] - se_k[:, None, :]       # (Ns, 4, 4)
+        g_ab = _G_DIAG[None, :, None] * _G_DIAG[None, None, :]  # (1, 4, 4)
+        weights = (0.5 / Ns) * g_ab * dn_mats * M_A * M_B  # (Ns, 4, 4)
+        weights_flat = weights.reshape(-1)  # (Ns * 16,)
+        dE_flat = dE.reshape(-1)            # (Ns * 16,)
     else:
-        nb_k = jnp.where(se_k > 0.0, 0.0, -1.0)
-        nb_kp = jnp.where(se_kp > 0.0, 0.0, -1.0)
+        # 零温快速路径：仅 8 组粒子-空穴对具有非零 dn = ±1，且 g_a * g_b = -1
+        dE_8 = se_kp[:, _T0_A_IDX] - se_k[:, _T0_B_IDX]  # (Ns, 8)
+        M_A_8 = M_A[:, _T0_A_IDX, _T0_B_IDX]             # (Ns, 8)
+        M_B_8 = M_B[:, _T0_A_IDX, _T0_B_IDX]             # (Ns, 8)
+        weights_8 = -(0.5 / Ns) * _T0_DN[None, :] * M_A_8 * M_B_8  # (Ns, 8)
+        weights_flat = weights_8.reshape(-1)  # (Ns * 8,)
+        dE_flat = dE_8.reshape(-1)            # (Ns * 8,)
 
-    # dn_mats[k, a, b] = n_B(se_k[b]) - n_B(se_kp[a])
-    dn_mats = nb_k[:, None, :] - nb_kp[:, :, None]  # (Ns, 4, 4)
-    dE = se_kp[:, :, None] - se_k[:, None, :]       # (Ns, 4, 4)
-    g_ab = _G_DIAG[None, :, None] * _G_DIAG[None, None, :]  # (1, 4, 4)
-
-    # 利用 T_{k+p}^{(a)}、T_k^{(b)} 为秩 1 矩阵的恒等式:
-    # Tr[T_{k+p}^{(a)} opA T_k^{(b)} opB] = g_a g_b <u_{k+p,a}|opA|u_{k,b}> <u_{k,b}|opB|u_{k+p,a}>
-    M_A = jnp.einsum("kra,rs,ksb->kab", jnp.conj(U_kp), opA, U_k)
-    M_B = jnp.einsum("krb,rs,ksa->kab", jnp.conj(U_k), opB, U_kp)
-    weights = (0.5 / Ns) * g_ab * dn_mats * M_A * M_B  # (Ns, 4, 4)
-
-    weights_flat = weights.reshape(-1)  # (Ns * 16,)
-    dE_flat = dE.reshape(-1)            # (Ns * 16,)
-
-    def eval_single_omega(w):
-        return jnp.sum(weights_flat / (w + 1j * eta + dE_flat))
-
-    return jax.vmap(eval_single_omega)(omega_array)
+    # 向量化 GEMV 评估全部 ω: (B, P) @ (P,) -> (B,)
+    inv_denom = 1.0 / (omega_array[:, None] + 1j * eta + dE_flat[None, :])
+    return inv_denom @ weights_flat
 
 
 @partial(jax.jit, static_argnames=("n_spin", "n_bond"))
@@ -263,21 +267,86 @@ def _compute_local_gaussian_for_p(
 
     # 裸涨落矩阵 Π_0 = diag(J1, J2, J3, J1, J2, J3, J1, J2, J3, J1, J2, J3, 0)
     pi0_diag = jnp.concatenate([J_vec, J_vec, J_vec, J_vec, jnp.array([0.0], dtype=jnp.float64)])
-    Pi0 = jnp.diag(pi0_diag).astype(jnp.complex128)
-    reg_eye = gauge_reg * jnp.eye(13, dtype=jnp.complex128)
+    Pi0_reg = jnp.diag(pi0_diag).astype(jnp.complex128) + gauge_reg * jnp.eye(13, dtype=jnp.complex128)
 
-    def eval_single_omega(w):
-        c_p = pref_flat / (w + 1j * eta + dE_flat)  # (P,)
-        chi_sp_w = jnp.sum(c_p * M_A_flat * M_B_flat)
-        Lam_L_w = (c_p * M_A_flat) @ M_L_flat       # (13,)
-        Lam_R_w = (c_p * M_B_flat) @ M_R_flat       # (13,)
-        Pi_w = (M_L_flat * c_p[:, None]).T @ M_R_flat  # (13, 13)
-        S2_w = Pi0 - Pi_w + reg_eye
-        x_w = jnp.linalg.solve(S2_w, Lam_L_w)
-        chi_fl_w = jnp.dot(Lam_R_w, x_w)
-        return chi_sp_w, chi_fl_w
+    # 预组合与 ω 无关的矩阵元张量，以单次批量 GEMM 替代 vmap 逐频缩并
+    M_AB_flat = M_A_flat * M_B_flat                                            # (P,)
+    M_AL_flat = M_A_flat[:, None] * M_L_flat                                   # (P, 13)
+    M_BR_flat = M_B_flat[:, None] * M_R_flat                                   # (P, 13)
+    M_LR_flat = (M_L_flat[:, :, None] * M_R_flat[:, None, :]).reshape(-1, 169) # (P, 169)
 
-    return jax.vmap(eval_single_omega)(omega_array)
+    c_p = pref_flat[None, :] / (omega_array[:, None] + 1j * eta + dE_flat[None, :])  # (B, P)
+    chi_sp = c_p @ M_AB_flat                                                         # (B,)
+    Lam_L = c_p @ M_AL_flat                                                          # (B, 13)
+    Lam_R = c_p @ M_BR_flat                                                          # (B, 13)
+    Pi = (c_p @ M_LR_flat).reshape(-1, 13, 13)                                       # (B, 13, 13)
+    S2 = Pi0_reg[None, :, :] - Pi                                                    # (B, 13, 13)
+    x = jnp.linalg.solve(S2, Lam_L[..., None])[..., 0]                               # (B, 13)
+    chi_fl = jnp.sum(Lam_R * x, axis=-1)                                             # (B,)
+    return chi_sp, chi_fl
+
+
+@partial(jax.jit, static_argnames=("n_spin", "n_bond", "finite_temp"))
+def _scan_local_bubble_sp_over_p(
+    p_array: jnp.ndarray,
+    omega_array: jnp.ndarray,
+    eta: float,
+    opA: jnp.ndarray,
+    opB: jnp.ndarray,
+    A1: complex, A2: complex, A3: complex,
+    B1: float, B2: float, B3: float,
+    lambda_param: float, h: float,
+    k1_all: jnp.ndarray, k2_all: jnp.ndarray,
+    J1plus: float, J2plus: float, J3plus: float,
+    bond_tab_jax: jnp.ndarray, n_spin: int, n_bond: int,
+    U_k: jnp.ndarray, eng_k: jnp.ndarray,
+    beta: float = 100.0,
+    finite_temp: bool = False,
+) -> jnp.ndarray:
+    """使用 jax.lax.scan 在设备端遍历整条动量路径 p_array (kpath_len, 2)，消除 Python 循环调度开销。"""
+    def scan_body(_, p_vec):
+        chi_w = _compute_local_bubble_sp_for_p(
+            p_vec[0], p_vec[1], omega_array, eta, opA, opB,
+            A1, A2, A3, B1, B2, B3, lambda_param, h,
+            k1_all, k2_all, J1plus, J2plus, J3plus,
+            bond_tab_jax, n_spin, n_bond, U_k, eng_k,
+            beta=beta, finite_temp=finite_temp,
+        )
+        return None, chi_w
+
+    _, chi_all = jax.lax.scan(scan_body, None, p_array)
+    return chi_all
+
+
+@partial(jax.jit, static_argnames=("n_spin", "n_bond"))
+def _scan_local_gaussian_over_p(
+    p_array: jnp.ndarray,
+    omega_array: jnp.ndarray,
+    eta: float,
+    opA: jnp.ndarray,
+    opB: jnp.ndarray,
+    A1: complex, A2: complex, A3: complex,
+    B1: float, B2: float, B3: float,
+    lambda_param: float, h: float,
+    k1_all: jnp.ndarray, k2_all: jnp.ndarray,
+    J1plus: float, J2plus: float, J3plus: float,
+    bond_tab_jax: jnp.ndarray, n_spin: int, n_bond: int,
+    U_k: jnp.ndarray, eng_k: jnp.ndarray,
+    gauge_reg: float = 1e-10,
+) -> Tuple[jnp.ndarray, jnp.ndarray]:
+    """使用 jax.lax.scan 在设备端遍历整条动量路径计算零温 SP + 1/N 高斯涨落修正。"""
+    def scan_body(_, p_vec):
+        chi_sp_w, chi_fl_w = _compute_local_gaussian_for_p(
+            p_vec[0], p_vec[1], omega_array, eta, opA, opB,
+            A1, A2, A3, B1, B2, B3, lambda_param, h,
+            k1_all, k2_all, J1plus, J2plus, J3plus,
+            bond_tab_jax, n_spin, n_bond, U_k, eng_k,
+            gauge_reg=gauge_reg,
+        )
+        return None, (chi_sp_w, chi_fl_w)
+
+    _, (chi_sp_all, chi_fl_all) = jax.lax.scan(scan_body, None, p_array)
+    return chi_sp_all, chi_fl_all
 
 
 def calculate_spectral_single_omega(
@@ -334,11 +403,11 @@ def _calculate_spectral_core(
     J1plus: float, J2plus: float, J3plus: float,
     bond_tab_jax: jnp.ndarray, n_spin: int, n_bond: int,
     U_k: jnp.ndarray, eng_k: jnp.ndarray,
-    batch_size: int = 10,
+    batch_size: int = 200,
     beta: float = 100.0,
     mode: str = "zero_temp",
 ) -> jnp.ndarray:
-    """核心多模式光谱计算，返回形状 (kpath_len, omega_len)。"""
+    """核心多模式光谱计算，使用设备端 lax.scan 遍历动量路径，返回形状 (kpath_len, omega_len)。"""
     if mode not in VALID_MODES:
         raise ValueError(f"未知模式 '{mode}'，可选: {VALID_MODES}")
 
@@ -347,8 +416,8 @@ def _calculate_spectral_core(
     w_zz = float(np.real(channel[2, 2]))
     w_inplane = float(np.real(channel[0, 0] + channel[1, 1]))
 
-    kpath_np = np.asarray(kpath, dtype=float)
-    kpath_len = kpath_np.shape[0]
+    kpath_jax = jnp.asarray(kpath, dtype=jnp.float64)
+    kpath_len = kpath_jax.shape[0]
     omega_array = jnp.asarray(omega_array, dtype=jnp.float64)
     omega_len = omega_array.shape[0]
     batch_size = max(1, int(batch_size))
@@ -359,62 +428,53 @@ def _calculate_spectral_core(
         bw = jnp.clip(beta * omega_array, 1e-12, 500.0)
         fdt_factor = 1.0 / (-jnp.expm1(-bw))  # (omega_len,)
 
-    spec_rows = []
-    for i in range(kpath_len):
-        qx = float(kpath_np[i, 0])
-        qy = float(kpath_np[i, 1])
+    # 按 batch_size 分批评估 ω，同时在设备端用 lax.scan 一次性扫完整个动量路径
+    def _eval_path_over_omega_batches(p_array, opA, opB):
+        chunks = []
+        for start_idx in range(0, omega_len, batch_size):
+            end_idx = min(start_idx + batch_size, omega_len)
+            w_batch = omega_array[start_idx:end_idx]
+            if mode == "gaussian":
+                chi_sp_b, chi_fl_b = _scan_local_gaussian_over_p(
+                    p_array, w_batch, eta, opA, opB,
+                    A1, A2, A3, B1, B2, B3, lambda_param, h,
+                    k1_all, k2_all, J1plus, J2plus, J3plus,
+                    bond_tab_jax, n_spin, n_bond, U_k, eng_k,
+                )
+                chunks.append(chi_sp_b + chi_fl_b)
+            else:
+                chi_sp_b = _scan_local_bubble_sp_over_p(
+                    p_array, w_batch, eta, opA, opB,
+                    A1, A2, A3, B1, B2, B3, lambda_param, h,
+                    k1_all, k2_all, J1plus, J2plus, J3plus,
+                    bond_tab_jax, n_spin, n_bond, U_k, eng_k,
+                    beta=beta, finite_temp=finite_temp,
+                )
+                chunks.append(chi_sp_b)
+        return chunks[0] if len(chunks) == 1 else jnp.concatenate(chunks, axis=1)
 
-        chi_tot_w = jnp.zeros(omega_len, dtype=jnp.complex128)
+    chi_tot = jnp.zeros((kpath_len, omega_len), dtype=jnp.complex128)
 
-        # 按 batch_size 分批评估 ω，控制显存占用
-        def _eval_over_omega_batches(p1_val, p2_val, opA, opB):
-            chunks = []
-            for start_idx in range(0, omega_len, batch_size):
-                end_idx = min(start_idx + batch_size, omega_len)
-                w_batch = omega_array[start_idx:end_idx]
-                if mode == "gaussian":
-                    chi_sp_b, chi_fl_b = _compute_local_gaussian_for_p(
-                        p1_val, p2_val, w_batch, eta, opA, opB,
-                        A1, A2, A3, B1, B2, B3, lambda_param, h,
-                        k1_all, k2_all, J1plus, J2plus, J3plus,
-                        bond_tab_jax, n_spin, n_bond, U_k, eng_k,
-                    )
-                    chunks.append(chi_sp_b + chi_fl_b)
-                else:
-                    chi_sp_b = _compute_local_bubble_sp_for_p(
-                        p1_val, p2_val, w_batch, eta, opA, opB,
-                        A1, A2, A3, B1, B2, B3, lambda_param, h,
-                        k1_all, k2_all, J1plus, J2plus, J3plus,
-                        bond_tab_jax, n_spin, n_bond, U_k, eng_k,
-                        beta=beta, finite_temp=finite_temp,
-                    )
-                    chunks.append(chi_sp_b)
-            return jnp.concatenate(chunks, axis=0)
+    # 1. 面外 zz 通道: χ^{zz}_lab(q) = χ̃^{zz}(q)
+    if w_zz != 0.0:
+        chi_zz = _eval_path_over_omega_batches(kpath_jax, uz, uz)
+        chi_tot = chi_tot + w_zz * chi_zz
 
-        # 1. 面外 zz 通道: χ^{zz}_lab(q) = χ̃^{zz}(q)
-        if w_zz != 0.0:
-            chi_zz = _eval_over_omega_batches(qx, qy, uz, uz)
-            chi_tot_w = chi_tot_w + w_zz * chi_zz
+    # 2. 面内 xx / yy 通道: χ^{xx}_lab(q) = χ^{yy}_lab(q) = 1/4 [χ̃^{+-}(q+Q) + χ̃^{-+}(q-Q)]
+    if w_inplane != 0.0:
+        Q_shift = jnp.array([Q1, Q2], dtype=jnp.float64)
+        chi_pm = _eval_path_over_omega_batches(kpath_jax + Q_shift[None, :], u_plus, u_minus)
+        chi_mp = _eval_path_over_omega_batches(kpath_jax - Q_shift[None, :], u_minus, u_plus)
+        chi_inplane = 0.25 * (chi_pm + chi_mp)
+        chi_tot = chi_tot + w_inplane * chi_inplane
 
-        # 2. 面内 xx / yy 通道: χ^{xx}_lab(q) = χ^{yy}_lab(q) = 1/4 [χ̃^{+-}(q+Q) + χ̃^{-+}(q-Q)]
-        if w_inplane != 0.0:
-            chi_pm = _eval_over_omega_batches(qx + Q1, qy + Q2, u_plus, u_minus)
-            chi_mp = _eval_over_omega_batches(qx - Q1, qy - Q2, u_minus, u_plus)
-            chi_inplane = 0.25 * (chi_pm + chi_mp)
-            chi_tot_w = chi_tot_w + w_inplane * chi_inplane
-
-        # 三种模式统一采用物理动态结构因子归一化（与 Thermal2024 Eq. 21, 24 一致）:
-        # - zero_temp  : S(q,ω) = (1/π) Im[χ^{sp}_Matsubara]
-        # - finite_temp: S(q,ω) = (1/π) * [1 / (1 - e^{-βω})] * Im[χ^{sp}_Matsubara]
-        # - gaussian   : S(q,ω) = (1/π) Im[χ^{sp+fl}_Matsubara]
-        if mode == "finite_temp":
-            s_row = fdt_factor * (jnp.imag(chi_tot_w) / jnp.pi)
-        else:
-            s_row = jnp.imag(chi_tot_w) / jnp.pi
-
-        spec_rows.append(s_row)
-
-    return jnp.stack(spec_rows, axis=0)  # (kpath_len, omega_len)
+    # 三种模式统一采用物理动态结构因子归一化（与 Thermal2024 Eq. 21, 24 一致）:
+    # - zero_temp  : S(q,ω) = (1/π) Im[χ^{sp}_Matsubara]
+    # - finite_temp: S(q,ω) = (1/π) * [1 / (1 - e^{-βω})] * Im[χ^{sp}_Matsubara]
+    # - gaussian   : S(q,ω) = (1/π) Im[χ^{sp+fl}_Matsubara]
+    if mode == "finite_temp":
+        return fdt_factor[None, :] * (jnp.imag(chi_tot) / jnp.pi)
+    return jnp.imag(chi_tot) / jnp.pi
 
 
 def calculate_spectral_jax_vectorized(
@@ -426,7 +486,7 @@ def calculate_spectral_jax_vectorized(
     k1_all: jnp.ndarray, k2_all: jnp.ndarray,
     Q1: float, Q2: float,
     J1plus: float, J2plus: float, J3plus: float,
-    batch_size: int = 10, beta: float = 100.0,
+    batch_size: int = 200, beta: float = 100.0,
     mode: str = "zero_temp",
 ) -> jnp.ndarray:
     """
@@ -443,7 +503,7 @@ def calculate_spectral_jax_vectorized(
     channel : jnp.ndarray
         通道矩阵 (3, 3)，对角元分别对应实验室系 (Sxx, Syy, Szz) 权重
     batch_size : int
-        每批处理的频率数（默认 10，可根据显存调整）
+        每批处理的频率数（默认 200，可根据显存调整）
     beta : float
         逆温度 β = 1/T（仅 mode="finite_temp" 生效）
     mode : str

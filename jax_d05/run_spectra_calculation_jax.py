@@ -81,7 +81,7 @@ def run_spectra_calculation_jax(L1: int,
                             d_omega: float = 0.01,
                             max_omega: float = 2.0,
                             mode: str = "zero_temp",
-                            batch_size: int = 10):
+                            batch_size: int = 200):
     
     # 设置计算设备
     set_device_config(device)
@@ -347,7 +347,7 @@ def main():
     parser.add_argument('--eta', type=float, default=0.01, help='频率展宽 (默认: 0.01)')
     parser.add_argument('--domega', type=float, default=0.01, help='频率步长 (默认: 0.01)')
     parser.add_argument('--max_omega', type=float, default=2.0, help='最大频率 (默认: 2.0)')
-    parser.add_argument('--batch_size', type=int, default=10, help='每批处理的频率点数 (默认: 10)')
+    parser.add_argument('--batch_size', type=int, default=200, help='每批处理的频率点数 (默认: 200)')
     parser.add_argument('--quiet', action='store_true', help='安静模式')
     parser.add_argument('--load', type=str, default='', help='从文件加载鞍点结果 (默认: 按模式与L1自动选择)')
     parser.add_argument('--device', type=str, default='auto', 

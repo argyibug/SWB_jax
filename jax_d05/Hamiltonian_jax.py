@@ -12,6 +12,75 @@ from typing import Union, Tuple
 from functools import partial
 import IO
 
+@partial(jax.jit, static_argnums=(5,))
+def build_bond_matrix_vec(
+    k1: jnp.ndarray,
+    k2: jnp.ndarray,
+    B_tab: jnp.ndarray,
+    A_tab: jnp.ndarray,
+    bond_tab: jnp.ndarray,
+    bond_n: int,
+    J_tab: jnp.ndarray = None,
+) -> jnp.ndarray:
+    """
+    完全向量化构建所有 k 点的 4×4 键哈密顿量矩阵（无 fori_loop，单次矩阵乘法）。
+    与逐键调用 bond_body 的数学结果严格等价。
+    """
+    nk = k1.shape[0]
+    n_bond_eff = min(int(bond_n), int(bond_tab.shape[0]))
+    bt = bond_tab[:n_bond_eff]
+
+    idx_ij_x = bt[:, 4]
+    idx_ij_y = bt[:, 5]
+    rij_x = bt[:, 6]
+    rij_y = bt[:, 7]
+    bond_type = jnp.asarray(bt[:, 8], dtype=jnp.int32)
+
+    # kr: (nk, n_bond_eff)
+    kr = k1[:, None] * idx_ij_x[None, :] + k2[:, None] * idx_ij_y[None, :]
+
+    Q1 = jnp.pi / 3.0
+    Q2 = jnp.pi / jnp.sqrt(3.0)
+    b_idx = jnp.arange(n_bond_eff, dtype=jnp.int32)
+
+    qr_mask = (
+        (b_idx == 1) | (b_idx == 3)
+        | (b_idx == 10) | (b_idx == 11)
+        | (b_idx == 12) | (b_idx == 16)
+    )
+    qr = (Q1 * rij_x + Q2 * rij_y) - jnp.where(qr_mask, jnp.pi, 0.0)
+
+    a_mask = (
+        (b_idx == 0) | (b_idx == 2) | (b_idx == 3)
+        | (b_idx == 7) | (b_idx == 9) | (b_idx == 11)
+        | (b_idx == 12) | (b_idx == 14) | (b_idx == 15)
+    )
+
+    J_val = jnp.ones((n_bond_eff,), dtype=jnp.float64) if J_tab is None else J_tab[bond_type]
+    B_val = 0.5 * (J_val * B_tab[bond_type] / 3.0)
+    A_val = 0.5 * jnp.where(a_mask, 1.0, -1.0) * (J_val * A_tab[bond_type] / 3.0)
+
+    kk_plus = kr + qr[None, :]
+    kk_minus = kr - qr[None, :]
+
+    # 单次 BLAS 矩阵-向量乘，直接对全部键求和
+    cos_plus = jnp.cos(kk_plus) @ B_val
+    cos_minus = jnp.cos(kk_minus) @ B_val
+    sin_plus = 1j * (jnp.sin(kk_plus) @ A_val)
+    sin_minus = 1j * (jnp.sin(kk_minus) @ A_val)
+
+    H = jnp.zeros((nk, 4, 4), dtype=jnp.complex128)
+    H = H.at[:, 0, 0].set(cos_minus)
+    H = H.at[:, 1, 1].set(cos_plus)
+    H = H.at[:, 2, 2].set(cos_minus)
+    H = H.at[:, 3, 3].set(cos_plus)
+    H = H.at[:, 0, 2].set(-sin_minus)
+    H = H.at[:, 2, 0].set(-sin_minus)
+    H = H.at[:, 1, 3].set(sin_plus)
+    H = H.at[:, 3, 1].set(sin_plus)
+    return H
+
+
 @partial(jax.jit, static_argnums=(15, 16))
 def Ham_jax(omega: float, k1: jnp.ndarray, k2: jnp.ndarray,
             A1: complex, A2: complex, A3: complex, 
@@ -20,7 +89,7 @@ def Ham_jax(omega: float, k1: jnp.ndarray, k2: jnp.ndarray,
             J1plus: float, J2plus: float, J3plus: float,
             bond_tab: jnp.ndarray, spin_n: int, bond_n: int) -> jnp.ndarray:
     """
-    构建哈密顿量矩阵 - JAX版本（完全向量化，支持GPU）
+    构建哈密顿量矩阵 - JAX版本（完全向量化，无键循环，支持GPU）
     
     Parameters:
     -----------
@@ -44,64 +113,30 @@ def Ham_jax(omega: float, k1: jnp.ndarray, k2: jnp.ndarray,
     jnp.ndarray
         哈密顿量矩阵，形状 (nk, 4 * unitcell_size, 4 * unitcell_size)
     """
-    nk = k1.shape[0]
-    
-    # 使用jax.debug.print进行调试（JIT编译兼容）
-    spin_n = 1
-    
-    # 对角项
-    diag_up = lambda_param
-    diag_dw = lambda_param
-    hx_term = h * 0.5
-    mat_dim = 4 * spin_n  # 哈密顿量矩阵的维度
-    
-    # 构建哈密顿量（向量化方式）
-    H = jnp.zeros((nk, mat_dim, mat_dim), dtype=jnp.complex128)
-    
-    # 使用at[].set()进行赋值（与NumPy版本保持一致）
-    H = H.at[:, :, :].set(0)
-
-
-    Jplus = jnp.array([J1plus, J2plus, J3plus], dtype=jnp.float64)
-    B = jnp.array([B1, B2, B3])
-    A = jnp.array([A1, A2, A3])
-    # jax.debug.print("B参数: B1={B1}, B2={B2}, B3={B3}", B1=B1, B2=B2, B3=B3, ordered=True)
-    # jax.debug.print("A参数: A1={A1}, A2={A2}, A3={A3}", A1=A1, A2=A2, A3=A3, ordered=True)
-
-    # jax.debug.print("A,B参数: A1={A1}, B1={B1}, lamdba={lambda_param}", A1=A1, B1=B1, lambda_param=lambda_param)
-
-    # JAX 合法循环：使用 lax.fori_loop，避免在 jit 中使用 Python range(tracer)
-    n_bond_eff = jnp.minimum(jnp.asarray(bond_n, dtype=jnp.int32), jnp.asarray(bond_tab.shape[0], dtype=jnp.int32))
-
     # 统一契约: [i, j, site_i, site_j, lattice_rij_x, lattice_rij_y, real_rij_x, real_rij_y, bond_type]
-    # 即 bond_type 固定在索引 8。
     if bond_tab.ndim != 2 or bond_tab.shape[1] < 9:
         raise ValueError(
             f"bond_tab 需为至少9列二维数组，当前 shape={bond_tab.shape}；"
             "期望列顺序为 [i, j, site_i, site_j, lattice_rij_x, lattice_rij_y, real_rij_x, real_rij_y, bond_type]"
         )
 
-    from Hamiltonian_jax import bond_body
-    H = jax.lax.fori_loop(
-        0,
-        n_bond_eff,
-        lambda b, H_cur: bond_body(b, H_cur, B, A, bond_tab, spin_n, mat_dim, k1, k2, Jplus),
-        H,
-    )
+    Jplus = jnp.array([J1plus, J2plus, J3plus], dtype=jnp.float64)
+    B = jnp.array([B1, B2, B3])
+    A = jnp.array([A1, A2, A3])
 
-    # jax.debug.print("H={}", H[10, :, :])
+    H = build_bond_matrix_vec(k1, k2, B, A, bond_tab, bond_n, Jplus)
 
+    # 向量化叠加对角项 λ 与对称破缺场 h/2
+    hx_term = h * 0.5
+    H = H.at[:, 0, 0].add(lambda_param)
+    H = H.at[:, 1, 1].add(lambda_param)
+    H = H.at[:, 2, 2].add(lambda_param)
+    H = H.at[:, 3, 3].add(lambda_param)
+    H = H.at[:, 0, 1].add(hx_term)
+    H = H.at[:, 1, 0].add(hx_term)
+    H = H.at[:, 2, 3].add(hx_term)
+    H = H.at[:, 3, 2].add(hx_term)
 
-    # Diagonal terms
-    idx = jnp.arange(spin_n, dtype=jnp.int32)
-    # jax.debug.print("计算对角项索引: idx={}", idx)
-
-    # hx_term = 0
-    # diag_up = 0
-    # diag_dw = 0
-    from Hamiltonian_jax import compute_diag_term
-    H = jax.lax.fori_loop(0, spin_n, lambda i, H_cur: compute_diag_term(i, H_cur, diag_up, diag_dw, hx_term, spin_n, mat_dim), H)
-    
     return H
 
 def bond_body(b, H_cur, B_tab, A_tab, bond_tab, spin_n, mat_dim, k1, k2, J_tab=None):

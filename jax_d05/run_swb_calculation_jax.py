@@ -71,6 +71,8 @@ def run_complete_calculation(
     device: str = "auto",
     mode: str = "zero_temp",
     beta: float = 100.0,
+    solver: str = "nelder_mead",
+    mixing: float = 0.5,
 ):
     """
     运行完整的SWB鞍点计算
@@ -87,6 +89,10 @@ def run_complete_calculation(
         执行模式 - "zero_temp"（默认，零温）, "finite_temp"（有限温）, "gaussian"（零温，供高斯修正使用）
     beta : float
         逆温度 β = 1/T（仅 mode="finite_temp" 生效）
+    solver : str
+        鞍点求解方法 - "nelder_mead"（默认，方法 B）或 "fixed_point"（方法 A：解析 λ_min + 二分法 + 阻尼不动点）
+    mixing : float
+        方法 A 的阻尼混合系数 α ∈ (0, 1]（默认 0.5）
     """
     
     # 设置计算设备
@@ -95,6 +101,7 @@ def run_complete_calculation(
     if verbose:
         print("开始完整的SWB计算")
         print(f"执行模式: {mode}" + (f" (beta={beta}, T={1.0/beta:.4f})" if mode == "finite_temp" else " (T=0)"))
+        print(f"鞍点求解器: {solver}" + (f" (mixing={mixing:g})" if solver == "fixed_point" else " (默认方法 B)"))
         print("=" * 50)
     
     # 1. 设置系统参数
@@ -145,7 +152,7 @@ def run_complete_calculation(
             k1, k2, h, x0,
             S=S, J1plus=J1plus, J2plus=J2plus, J3plus=J3plus,
             bond_tab=bond_tab, bond_n=n_bond, spin_n=n_spin,
-            mode=mode, beta=beta,
+            mode=mode, beta=beta, solver=solver, mixing=mixing,
         )
         A1, A2, A3, B1, B2, B3, lambda_param = result
         optimization_time = time.time() - start_time
@@ -187,6 +194,11 @@ def main():
                        choices=['zero_temp', 'finite_temp', 'gaussian'],
                        help='执行模式: zero_temp(默认,零温), finite_temp(有限温), gaussian(零温,供1/N高斯修正使用)')
     parser.add_argument('--beta', type=float, default=100.0, help='逆温度 β=1/T，仅 finite_temp 模式生效 (默认: 100.0)')
+    parser.add_argument('--solver', type=str, default='nelder_mead',
+                       choices=['nelder_mead', 'fixed_point'],
+                       help='鞍点求解方法: nelder_mead(默认, 方法B: fsolve+trust-constr+Nelder-Mead), fixed_point(方法A: 解析λ_min+二分法+阻尼不动点)')
+    parser.add_argument('--mixing', type=float, default=0.5,
+                       help='方法 A (fixed_point) 阻尼不动点混合因子 α ∈ (0, 1] (默认: 0.5)')
     parser.add_argument('--quiet', action='store_true', help='安静模式')
     parser.add_argument('--load', type=str, help='从文件加载结果 (例如: results/swb.dat)')
     parser.add_argument('--device', type=str, default='auto', 
@@ -224,6 +236,8 @@ def main():
         device=args.device,
         mode=args.mode,
         beta=args.beta,
+        solver=args.solver,
+        mixing=args.mixing,
     )
     
     print("\n" + "=" * 50)
