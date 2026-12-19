@@ -1,0 +1,63 @@
+This is BibTeX, Version 0.99d (TeX Live 2025/Debian)
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: note2.aux
+The style file: apsrev4-1.bst
+Reallocated singl_function (elt_size=4) to 100 items from 50.
+Reallocated singl_function (elt_size=4) to 100 items from 50.
+Reallocated singl_function (elt_size=4) to 100 items from 50.
+Reallocated singl_function (elt_size=4) to 100 items from 50.
+Reallocated singl_function (elt_size=4) to 100 items from 50.
+Reallocated singl_function (elt_size=4) to 100 items from 50.
+Reallocated wiz_functions (elt_size=4) to 6000 items from 3000.
+Database file #1: note2Notes.bib
+Database file #2: ref.bib
+Reallocated singl_function (elt_size=4) to 100 items from 50.
+merlin.mbs apsrev4-1.bst 2010-07-25 4.21a (PWD, AO, DPC) hacked
+Control: key (0) 
+Control: author (72) initials jnrlst
+Control: editor formatted (1) identically to author
+Control: production of article title (-1) disabled
+Control: page (0) single
+Control: year (1) truncated
+Control: production of eprint (0) enabled
+You've used 3 entries,
+            5847 wiz_defined-function locations,
+            1627 strings with 15603 characters,
+and the built_in function-call counts, 3913 in all, are:
+= -- 207
+> -- 123
+< -- 29
++ -- 38
+- -- 30
+* -- 665
+:= -- 362
+add.period$ -- 3
+call.type$ -- 3
+change.case$ -- 12
+chr.to.int$ -- 3
+cite$ -- 3
+duplicate$ -- 340
+empty$ -- 262
+format.name$ -- 69
+if$ -- 755
+int.to.chr$ -- 1
+int.to.str$ -- 11
+missing$ -- 42
+newline$ -- 61
+num.names$ -- 9
+pop$ -- 129
+preamble$ -- 1
+purify$ -- 15
+quote$ -- 0
+skip$ -- 134
+stack$ -- 0
+substring$ -- 96
+swap$ -- 354
+text.length$ -- 15
+text.prefix$ -- 0
+top$ -- 8
+type$ -- 48
+warning$ -- 0
+while$ -- 9
+width$ -- 0
+write$ -- 76

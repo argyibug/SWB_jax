@@ -1,0 +1,451 @@
+  %% Compile with PDFLatex/LuaLaTeX+BibTex->PDF Preview
+\documentclass[aps,prl,twocolumn,superscriptaddress,showpacs,floatfix,longbibliography]{revtex4-1}
+\usepackage{amsmath,amssymb,wasysym,graphicx}
+\usepackage{times}
+\usepackage[varg]{txfonts}
+\usepackage{textcomp}
+\usepackage{subfigure}
+\usepackage{tabu}
+\usepackage{color}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,citecolor=blue,urlcolor=blue,linkcolor=blue,hyperindex]{hyperref}
+\usepackage{braket}
+\usepackage{overpic}
+\usepackage{clrscode3e}
+\newcommand{\bl}[1]{{\color{blue}#1}}
+\newcommand{\rd}[1]{{\color{red}#1}}
+\newcommand{\og}[1]{{\color{orange}#1}}
+\usepackage[normalem]{ulem}
+\usepackage{verbatim}
+\allowdisplaybreaks
+
+\usepackage{tikz}
+\usetikzlibrary{shapes}
+\usetikzlibrary{tikzmark,calc}
+\newcommand{\cnum}[1]{\text{\textcircled{\scriptsize #1}}}
+
+\begin{document}
+	\title{Three-Sublattice Field-Driven $\mathrm{Sp}(N)$ Schwinger Boson Theory and Numerical Implementation (\texttt{jax\_d06})}
+
+\date{\today}
+
+\begin{abstract}
+This note documents the theoretical formulation, numerical algorithms, and end-to-end execution workflow of the \texttt{jax\_d06} codebase, which implements the zero-temperature three-sublattice $\mathrm{Sp}(N)$ Schwinger boson theory of the triangular-lattice Heisenberg antiferromagnet (TLHAF) in an external magnetic field following Dey, Maciejko, and Vojta [Phys. Rev. B \textbf{109}, 224424 (2024)]. We detail the tripled unit-cell geometry, $6\times 6$ Bogoliubov--de Gennes (BdG) Hamiltonian with explicit spinon Bose--Einstein condensation (BEC), Hellmann--Feynman saddle-point equations across all six candidate phases ($\mathbb{Z}_2$ QSL, coplanar Y and V, collinear UUD, noncoplanar umbrella, and fully polarized), $1/N$ fluctuation corrections to ground-state energy and uniform magnetization, $1/N$ saddle-point renormalization for the collinear UUD plateau, and the $12\times 12$ doubled-Nambu dynamic spin structure factor including five-channel spin-flip decomposition ($\Delta S^z = 0, \pm 1$) and bond-fluctuation RPA.
+\end{abstract}
+\maketitle
+
+\section{Three-Sublattice $\mathrm{Sp}(N)$ Model in a Magnetic Field}
+
+Following Ref.~\cite{Dey2024Field}, we study the nearest-neighbor TLHAF in a uniform Zeeman field along the $z$ axis,
+\begin{equation}
+    \mathcal{H} = J \sum_{\langle ij \rangle} \mathbf{S}_i \cdot \mathbf{S}_j - S h \sum_i S_i^z,
+    \label{eq:tlhaf_field}
+\end{equation}
+where $J > 0$ is the antiferromagnetic exchange coupling and $S = \kappa/2$ is the spin size ($\kappa = 1$ corresponds to physical $S = 1/2$, while $\kappa \to \infty$ recovers the classical limit). In the $\mathrm{Sp}(N)$ generalization of the Schwinger boson representation (with $N$ flavors $a = 1,\dots,N$, physical $\mathrm{SU}(2) \cong \mathrm{Sp}(1)$ recovered at $N = 1$), the local boson-number constraint is
+\begin{equation}
+    \sum_{a=1}^{N} \sum_{\alpha=\uparrow,\downarrow} b^\dagger_{ia\alpha} b_{ia\alpha} = N \kappa,
+    \label{eq:local_constraint}
+\end{equation}
+and the Heisenberg interaction is decoupled purely in the singlet pairing channel $\hat{A}_{ij} = \frac{1}{2}\sum_{a,\alpha,\beta}\epsilon_{\alpha\beta} b_{ia\alpha} b_{ja\beta}$ (with no ferromagnetic hopping field $B_{ij}$, in contrast to the zero-field $A+B$ scheme in \texttt{jax\_d05} \cite{Dynamical2018Ghioldi,Thermal2024Pomponio}) via complex bond Hubbard--Stratonovich fields $Q_{ij}$ and local Lagrange multipliers $\lambda_i = -i\mu_i$.
+
+\subsection{Tripled unit cell, directed bonds, and Brillouin zones}
+
+To accommodate field-induced three-sublattice magnetic orders (Y, UUD, V, and umbrella states), the triangular lattice is partitioned into a tripled Bravais lattice with sublattices $r \in \{A, B, C\}$ (\texttt{unit\_vector.in}, \texttt{cellspin.in}, \texttt{IO.py}, \texttt{lattice\_utils.py}). The primitive Bravais translation vectors $\mathbf{e}_1, \mathbf{e}_2$ (and $\mathbf{e}_3 = -\mathbf{e}_1 - \mathbf{e}_2$) and intra-cell sublattice displacements $\boldsymbol{\delta}_r$ are
+\begin{equation}
+    \begin{aligned}
+        \mathbf{e}_1 &= (0, \sqrt{3}), &
+        \mathbf{e}_2 &= \left(-\tfrac{3}{2}, -\tfrac{\sqrt{3}}{2}\right), &
+        \mathbf{e}_3 &= \left(\tfrac{3}{2}, -\tfrac{\sqrt{3}}{2}\right),\\
+        \boldsymbol{\delta}_A &= (0, 0), &
+        \boldsymbol{\delta}_B &= (1, 0), &
+        \boldsymbol{\delta}_C &= \left(\tfrac{1}{2}, \tfrac{\sqrt{3}}{2}\right).
+    \end{aligned}
+    \label{eq:lattice_vecs}
+\end{equation}
+The corresponding reciprocal basis vectors of the reduced Brillouin zone (RBZ) are
+\begin{equation}
+    \mathbf{b}^{\mathrm{RBZ}}_1 = \left(-\frac{2\pi}{3}, \frac{2\pi}{\sqrt{3}}\right), \qquad
+    \mathbf{b}^{\mathrm{RBZ}}_2 = \left(-\frac{4\pi}{3}, 0\right),
+    \label{eq:rbz_basis}
+\end{equation}
+satisfying $\mathbf{e}_i \cdot \mathbf{b}^{\mathrm{RBZ}}_j = 2\pi \delta_{ij}$. Numerical momentum sums are evaluated on a uniform $L \times L$ RBZ grid (\texttt{build\_rbz\_grid(L)}), giving $N_c = L^2$ magnetic unit cells and $N_{\mathrm{sites}} = 3 L^2$ lattice sites:
+\begin{equation}
+    \mathbf{k}_{n_1,n_2} = \frac{n_1}{L}\mathbf{b}^{\mathrm{RBZ}}_1 + \frac{n_2}{L}\mathbf{b}^{\mathrm{RBZ}}_2, \qquad n_1, n_2 \in \{0,\dots,L-1\},
+    \label{eq:rbz_grid}
+\end{equation}
+with $\mathbf{k}_{0,0} = (0,0)$ placed at index $0$ so that non-condensed sums $\sum_{\mathbf{k}\neq 0}$ slice \texttt{k\_cart[1:]}. Each magnetic unit cell contains $9$ oriented nearest-neighbor bonds (\texttt{bond.log}): three $A \to B$ bonds ($Q_A \equiv Q_{AB}$), three $B \to C$ bonds ($Q_B \equiv Q_{BC}$), and three $C \to A$ bonds ($Q_C \equiv Q_{CA}$).
+
+\subsection{$6\times 6$ Nambu basis and dynamical Hamiltonian}
+
+Introducing the six-component Nambu spinor in momentum space (\texttt{Hamiltonian\_jax.py}) \cite{Dey2024Field},
+\begin{equation}
+    \Phi_a(\mathbf{k}) = \begin{pmatrix}
+        b_{\mathbf{k}Aa\uparrow} & b_{\mathbf{k}Ba\uparrow} & b_{\mathbf{k}Ca\uparrow} &
+        b^\dagger_{-\mathbf{k}Aa\downarrow} & b^\dagger_{-\mathbf{k}Ba\downarrow} & b^\dagger_{-\mathbf{k}Ca\downarrow}
+    \end{pmatrix}^T,
+    \label{eq:nambu6}
+\end{equation}
+with bosonic paraunitary metric $\Sigma = \mathrm{diag}(+1,+1,+1,-1,-1,-1)$, the mean-field quadratic Hamiltonian takes the form
+\begin{equation}
+    \mathcal{H}_{\mathrm{MF}} = \sum_{a,\mathbf{k}} \Phi^\dagger_a(\mathbf{k}) \left[\hat{H}(\mathbf{k}) - h_{\mathrm{eff}} \Sigma\right] \Phi_a(\mathbf{k}),
+    \label{eq:Hmf_6}
+\end{equation}
+where the effective Zeeman splitting is $h_{\mathrm{eff}} = \frac{1}{4} h \kappa + \frac{1}{2} B_z$ (with optional longitudinal probe field $B_z$) and the $6\times 6$ Hermitian dynamical matrix (\texttt{Ham\_jax}) is
+\begin{equation}
+    \hat{H}(\mathbf{k}) = \begin{pmatrix}
+        \mathrm{diag}(\mu_A, \mu_B, \mu_C) & -\frac{J}{2}\gamma(\mathbf{k}) \\[4pt]
+        -\frac{J}{2}\gamma^\dagger(\mathbf{k}) & \mathrm{diag}(\mu_A, \mu_B, \mu_C)
+    \end{pmatrix}.
+    \label{eq:H6_matrix}
+\end{equation}
+Defining $k_j = \mathbf{k} \cdot \mathbf{e}_j$ ($j = 1,2,3$) and the three-component phase-factor vectors (\texttt{compute\_phase\_factors\_jax}),
+\begin{equation}
+    \begin{aligned}
+        \mathbf{f}_A(\mathbf{k}) &= \left(1,\, e^{ik_2},\, e^{-ik_3}\right),\\
+        \mathbf{f}_B(\mathbf{k}) &= \left(1,\, e^{-ik_1},\, e^{ik_3}\right),\\
+        \mathbf{f}_C(\mathbf{k}) &= \left(1,\, e^{ik_1},\, e^{-ik_2}\right),
+    \end{aligned}
+    \label{eq:f_vectors}
+\end{equation}
+the $3\times 3$ pairing matrix at a uniform saddle point $Q = (Q_{AB}, Q_{BC}, Q_{CA})$ is given by (\texttt{pairing\_matrix\_gamma\_jax})
+\begin{equation}
+    \gamma(\mathbf{k}) = \begin{pmatrix}
+        0 & Q_{AB} s_A(\mathbf{k}) & -Q_{CA} s_C^*(\mathbf{k}) \\
+        -Q_{AB} s_A^*(\mathbf{k}) & 0 & Q_{BC} s_B(\mathbf{k}) \\
+        Q_{CA} s_C(\mathbf{k}) & -Q_{BC} s_B^*(\mathbf{k}) & 0
+    \end{pmatrix},
+    \label{eq:gamma_3x3}
+\end{equation}
+where $s_r(\mathbf{k}) = \sum_{\delta=1}^{3} f_{r,\delta}(\mathbf{k})$. Because $\Sigma$ commutes with the paraunitary Bogoliubov transform ($M^\dagger \Sigma M = \Sigma$), the Zeeman term $-h_{\mathrm{eff}}\Sigma$ merely shifts the Bogoliubov eigenvalues rigidly without altering the eigenvectors $M(\mathbf{k})$.
+
+\section{Paraunitary Diagonalization and Saddle-Point Optimization}
+
+\subsection{$6\times 6$ Colpa Bogoliubov transform and spin-split bands}
+
+For any momentum $\mathbf{k}$ where $\hat{H}(\mathbf{k})$ is positive definite, \texttt{bogoliubov\_single\_k\_6x6} (\texttt{bogoliubov\_transform\_jax.py}) performs Colpa's paraunitary diagonalization in 64-bit precision (\texttt{jax\_enable\_x64 = True}):
+\begin{enumerate}
+    \item Compute the Cholesky factorization $\hat{H}(\mathbf{k}) = L L^\dagger = R^\dagger R$ ($R = L^\dagger$).
+    \item Diagonalize the Hermitian matrix $K = R \Sigma R^\dagger = U \Lambda U^\dagger$, ordering its $6$ real eigenvalues as $\Lambda_{\mathrm{ord}} = (+E_1(\mathbf{k}), +E_2(\mathbf{k}), +E_3(\mathbf{k}), -E_1(-\mathbf{k}), -E_2(-\mathbf{k}), -E_3(-\mathbf{k}))$ (indices \texttt{[3,4,5,2,1,0]} of ascending \texttt{eigh}).
+    \item Set $\hat{\Omega}(\mathbf{k}) = \mathrm{diag}(\Sigma \Lambda_{\mathrm{ord}})$ and solve the upper-triangular system $R M(\mathbf{k}) = U_{\mathrm{ord}} \hat{\Omega}(\mathbf{k})^{1/2}$, yielding $M^\dagger \Sigma M = \Sigma$ and $M^\dagger \hat{H}(\mathbf{k}) M = \hat{\Omega}(\mathbf{k})$ to $\sim 5\times 10^{-15}$ accuracy.
+\end{enumerate}
+Restoring the Zeeman shift gives the six spin-split spinon bands (\texttt{compute\_spinon\_spectrum\_jax}, Fig.~11 of Ref.~\cite{Dey2024Field}):
+\begin{equation}
+    \omega_{n-}(\mathbf{k}) = E_n(\mathbf{k}) - h_{\mathrm{eff}} \quad (\uparrow), \qquad
+    \omega_{n+}(\mathbf{k}) = E_n(\mathbf{k}) + h_{\mathrm{eff}} \quad (\downarrow),
+    \label{eq:spin_split_bands}
+\end{equation}
+for $n = 1,2,3$. Long-range magnetic order sets in via Bose--Einstein condensation (BEC) when $\min_{\mathbf{k}} \omega_{1-}(\mathbf{k}) = 0$ at $\mathbf{k} = \mathbf{0}$ (which folds to the $K$ point of the extended Brillouin zone).
+
+\subsection{Condensate parametrization and Hellmann--Feynman saddle-point equations}
+
+In an ordered phase, the $\mathbf{k} = \mathbf{0}$ spinon mode acquires a macroscopic condensate amplitude vector
+\begin{equation}
+    Z = \begin{pmatrix} z_{A\uparrow} & z_{B\uparrow} & z_{C\uparrow} & z_{A\downarrow}^* & z_{B\downarrow}^* & z_{C\downarrow}^* \end{pmatrix}^T,
+    \label{eq:cond_vec}
+\end{equation}
+which encodes the three-sublattice ordered moments via
+\begin{equation}
+    \langle \mathbf{S}_r \rangle = \frac{1}{2} z_{r\alpha}^* \boldsymbol{\sigma}_{\alpha\beta} z_{r\beta}, \qquad r \in \{A, B, C\}.
+    \label{eq:sublattice_spin}
+\end{equation}
+The zero-temperature large-$N$ ground-state energy density $\varepsilon_0^{(0)}/N$, uniform magnetization $m^{(0)}$, and condensate density $n_c$ (\texttt{evaluate\_mean\_field\_observables}) are
+\begin{equation}
+    \begin{aligned}
+        \frac{\varepsilon_0^{(0)}}{N} &= \frac{J}{2} \sum_{rs} \left(|Q_{rs}|^2 + \frac{\kappa^2}{2}\right) + \frac{1}{3} Z^\dagger \big[\hat{H}(\mathbf{0}) - h_{\mathrm{eff}}\Sigma\big] Z \\
+        &\quad + \frac{1}{N_{\mathrm{sites}}}\sum_{n=1}^{3} \sum_{\mathbf{k}\neq \mathbf{0}} E_n(\mathbf{k}) - \frac{\kappa+1}{3}\sum_{r=A,B,C}\mu_r,\\
+        m^{(0)} &= \frac{1}{6} Z^\dagger \Sigma Z, \qquad
+        n_c = \frac{1}{3} Z^\dagger Z,
+    \end{aligned}
+    \label{eq:eps0_m0}
+\end{equation}
+where $rs \in \{AB, BC, CA\}$ and the $\mathbf{k}=\mathbf{0}$ term is retained in the sum for the uncondensed $\mathbb{Z}_2$ QSL ($Z = 0$).
+
+Using inversion symmetry $\mathbf{k} \leftrightarrow -\mathbf{k}$ on the non-condensed mesh, $\sum_{\mathbf{k}\neq\mathbf{0}} \sum_{n=1}^3 E_n(\mathbf{k}) = \frac{1}{2}\sum_{\mathbf{k}\neq\mathbf{0}}\mathrm{Tr}\,\hat{\Omega}(\mathbf{k})$, so the Hellmann--Feynman derivatives evaluate directly from the projector $P_{\mathbf{k}} = M(\mathbf{k})M^\dagger(\mathbf{k})$ (\texttt{saddle\_point\_sums\_jax}):
+\begin{equation}
+    \begin{aligned}
+        \frac{\partial E_{\mathrm{zp}}}{\partial \mu_r} &= \frac{3}{2 N_{\mathrm{sites}}} \sum_{\mathbf{k}\neq \mathbf{0}} \big(P_{\mathbf{k}, r, r} + P_{\mathbf{k}, 3+r, 3+r}\big),\\
+        \frac{\partial E_{\mathrm{zp}}}{\partial Q_{rs}^*} &= \frac{1}{N_{\mathrm{sites}} J} \sum_{\mathbf{k}\neq \mathbf{0}} \mathrm{Tr}\!\left[P_{\mathbf{k}} \frac{\partial \hat{H}(\mathbf{k})}{\partial Q_{rs}^*}\right],
+    \end{aligned}
+    \label{eq:hf_sums}
+\end{equation}
+where the Wirtinger matrices $\partial \hat{H}(\mathbf{k})/\partial Q_{rs}^*$ (\texttt{build\_dH\_dQstar\_jax}) are nonzero exclusively in the lower-left $3\times 3$ block $-\frac{J}{2}[\partial\gamma(\mathbf{k})/\partial Q_{rs}]^\dagger$. The complete set of $12$ saddle-point equations reads
+\begin{equation}
+    \begin{aligned}
+        Q_{rs} - \epsilon_{\alpha\beta} z_{r\alpha} z_{s\beta} + \frac{\partial E_{\mathrm{zp}}}{\partial Q_{rs}^*} &= 0,\\
+        |z_{r\uparrow}|^2 + |z_{r\downarrow}|^2 - 1 + \frac{\partial E_{\mathrm{zp}}}{\partial \mu_r} - \kappa &= 0,\\
+        \big[\hat{H}(\mathbf{0}) - h_{\mathrm{eff}} \Sigma\big] Z &= 0.
+    \end{aligned}
+    \label{eq:sp_12eqs}
+\end{equation}
+
+\subsection{Symmetry-reduced phase solvers}
+
+Because three-sublattice bands frequently exhibit exact eigenvalue degeneracies (causing reverse/forward autodiff through \texttt{jnp.linalg.eigh} to produce $1/0 = \mathrm{NaN}$), \texttt{ThreeSublatticeSaddlePointSolver} (\texttt{saddle\_point\_optimization\_jax.py}) compiles each phase's reduced residual with \texttt{@jax.jit} and solves Eq.~\eqref{eq:sp_12eqs} via SciPy \texttt{hybr}/\texttt{lm} root finding initialized from the classical $\kappa \to \infty$ ans\"atze (Appendix~A3 of Ref.~\cite{Dey2024Field}, with the V-state angle denominator corrected from the printed $6\tilde{h}$ typo to $12\tilde{h}$). All six candidate phases are supported:
+\begin{enumerate}
+    \item \texttt{qsl} ($2$ real vars: $\ln Q, \ln \Delta_0$): $Q_{AB}=Q_{BC}=Q_{CA}=Q$, $\mu_A=\mu_B=\mu_C=\sqrt{\frac{27}{4}J^2 Q^2 + \Delta_0^2}$, $Z=0$; valid for $h \le h_c(\kappa) = 4\Delta_0/\kappa$ ($\kappa_c = 0.3416$ at $h=0$).
+    \item \texttt{noncoplanar} ($4$ vars: $q, \mu, u, v$): umbrella state ($\phi = 2\pi/3$) with $Q = (iq, iq, -iq)$, $\mu = (\mu,\mu,\mu)$, $Z = (u, e^{i\pi/3}u, e^{i2\pi/3}u, -v, -e^{i\pi/3}v, -e^{i2\pi/3}v)^T$.
+    \item \texttt{uud} ($5$ vars: $q, \mu_A, \mu_B, z_A, z_B$): collinear $1/3$-plateau state with $Q = (q, 0, -q)$, $\mu = (\mu_A, \mu_B, \mu_B)$, $Z = (0, z_B, z_B, -z_A, 0, 0)^T$.
+    \item \texttt{coplanar\_y} ($7$ vars: $q_1, q_2, \mu_A, \mu_B, z_A, u_B, v_B$): canted Y state ($\theta_A = \pi$, $\theta_C = -\theta_B$), $Q = (q_1, q_2, -q_1)$, $Z = (0, u_B, u_B, -z_A, -v_B, v_B)^T$.
+    \item \texttt{coplanar\_v} ($7$ vars: $q_1, \mu_A, \mu_B, u_A, v_A, u_B, v_B$): 2:1 canted V state ($\theta_B = \theta_C$, hence $Q_{BC} = 0$), $Q = (q_1, 0, -q_1)$, $Z = (u_A, u_B, u_B, -v_A, -v_B, -v_B)^T$.
+    \item \texttt{fp} (analytic closed form): fully polarized state $Q = 0$, $\mu_r = h_{\mathrm{eff}}$, $Z = \sqrt{\kappa}(1,1,1,0,0,0)^T$, $\varepsilon_0^{(0)}/N = \frac{3}{4}J\kappa^2 - \frac{1}{4}h\kappa^2$, $m^{(0)} = \kappa/2$.
+\end{enumerate}
+Every converged candidate is verified against the full $12$ equations~\eqref{eq:sp_12eqs} (typical residual $10^{-14}\text{--}10^{-16}$) and positive definiteness of $\hat{H}(\mathbf{k})$ across the RBZ.
+
+\section{$1/N$ Fluctuation Corrections and UUD Renormalization}
+
+At $N \to \infty$, coplanar (Y/V) and noncoplanar (umbrella) solutions remain strictly degenerate, and the collinear UUD phase is stable only at a single field $h_*(\kappa)$. Including $1/N$ Gaussian bond fluctuations lifts this accidental degeneracy via quantum order-by-disorder and stabilizes the UUD $1/3$ magnetization plateau over a finite field window \cite{Dey2024Field}.
+
+\subsection{18-mode bond fluctuation action and one-loop bubble}
+
+Following Sec.~III~A and Appendix~B of Ref.~\cite{Dey2024Field}, fluctuations of the Lagrange multipliers $\delta\lambda_r$ are discarded to avoid temporal gauge zero modes, leaving the $18$-component bond-fluctuation vector
+\begin{equation}
+    A_I(P) \in \big\{\delta Q_r^\delta(P),\; \delta Q_r^{\delta*}(-P)\big\}, \qquad r\in\{A,B,C\},\; \delta\in\{1,2,3\},
+    \label{eq:18modes}
+\end{equation}
+ordered as $I = 0,\dots,8$ for $s = +$ ($\delta Q_r^\delta$) and $I = 9,\dots,17$ for $s = -$ ($\delta Q_r^{\delta*}$). The bare fluctuation propagator and its inverse (\texttt{bare\_fluctuation\_propagator\_jax}) are purely off-diagonal in $s$:
+\begin{equation}
+    D_A^{-1} = \frac{J}{2} \begin{pmatrix} 0 & I_9 \\ I_9 & 0 \end{pmatrix}, \qquad
+    D_A = \frac{2}{J} \begin{pmatrix} 0 & I_9 \\ I_9 & 0 \end{pmatrix}.
+    \label{eq:DA_18}
+\end{equation}
+In the $6\times 6$ Nambu basis~\eqref{eq:nambu6}, the three-point bond vertices $\Gamma^I(\mathbf{k}', \mathbf{k})$ (\texttt{build\_bond\_vertices\_6\_jax}, with $\mathbf{k}' = \mathbf{k} + \mathbf{p}$) have nonzero entries only in the upper-right $3\times 3$ block for $s = +$ (e.g., for $r = A$, $\Gamma^{(A,\delta,+)}_{0,4} = -\frac{J}{2} f_{A,\delta}(\mathbf{k})$ and $\Gamma^{(A,\delta,+)}_{1,3} = +\frac{J}{2} f_{A,\delta}^*(\mathbf{k}')$, with cyclic permutations for $B, C$), and satisfy $\Gamma^{(r,\delta,-)}(\mathbf{k}', \mathbf{k}) = [\Gamma^{(r,\delta,+)}(\mathbf{k}, \mathbf{k}')]^\dagger$ in the lower-left block.
+
+At $T = 0$, the $18\times 18$ polarization bubble $\Pi^{IJ}(-i\Omega, \mathbf{p}) = \Pi^{IJ}_{\mathrm{norm}} + \Pi^{IJ}_{\mathrm{cond}}$ (\texttt{\_eval\_single\_p\_matsubara\_integrand} in \texttt{fluctuation\_1overN\_jax.py}) splits into:
+\begin{enumerate}
+    \item \textbf{Normal two-spinon loop $\Pi_{\mathrm{norm}}$:} Summed over all $18$ nonzero particle-hole pairs ($9$ positive-frequency pairs $a\in\{0,1,2\}, b\in\{3,4,5\}$ with denominator $-i\Omega + \varepsilon_a(\mathbf{k}+\mathbf{p}) + \varepsilon_b(\mathbf{k})$, and $9$ negative-frequency pairs $a\in\{3,4,5\}, b\in\{0,1,2\}$ with denominator $+i\Omega + \varepsilon_a(\mathbf{k}+\mathbf{p}) + \varepsilon_b(\mathbf{k})$), where $\varepsilon_a(\mathbf{k}) = \Omega_a(\mathbf{k}) - s_a h_{\mathrm{eff}}$ and points $\mathbf{k} = \mathbf{0}$ or $\mathbf{k}+\mathbf{p} = \mathbf{0}$ are masked in condensed phases.
+    \item \textbf{Condensate tree diagram $\Pi_{\mathrm{cond}}$:} Using the exact $6\times 6$ propagator $G_\Phi(-i\Omega, \mathbf{p}) = [(-i\Omega - h_{\mathrm{eff}})\Sigma + \hat{H}(\mathbf{p})]^{-1}$,
+    \begin{equation}
+        \begin{aligned}
+            \Pi^{IJ}_{\mathrm{cond}}(-i\Omega, \mathbf{p}) &= \big(Z^\dagger \Gamma^I(\mathbf{0}, \mathbf{p})\big)\, G_\Phi(-i\Omega, \mathbf{p})\, \big(\Gamma^J(\mathbf{p}, \mathbf{0}) Z\big) \\
+            &\quad + \big(\Gamma^I(-\mathbf{p}, \mathbf{0}) Z\big)^T G_\Phi^T(+i\Omega, -\mathbf{p}) \big(Z^\dagger \Gamma^J(\mathbf{0}, -\mathbf{p})\big)^T.
+        \end{aligned}
+        \label{eq:Pi_cond_6}
+    \end{equation}
+\end{enumerate}
+
+\subsection{Matsubara quadrature for $\varepsilon_{0,\mathrm{reg}}^{(1)}$ and $m^{(1)}$}
+
+The regularized zero-temperature $1/N$ ground-state energy density correction (Eq.~B11 of Ref.~\cite{Dey2024Field}) is computed in \texttt{compute\_1overN\_energy\_correction} as
+\begin{equation}
+    \varepsilon_{0,\mathrm{reg}}^{(1)} = \frac{1}{N_{\mathrm{sites}}} \sum_{\mathbf{p} \in \mathrm{RBZ}\setminus\{\mathbf{0}\}} \int_0^\infty \frac{d\Omega}{2\pi}\, \mathrm{Re}\ln\det\!\big[I_{18} - D_A \Pi(-i\Omega, \mathbf{p})\big].
+    \label{eq:eps1_matsubara}
+\end{equation}
+The semi-infinite imaginary-frequency integral is mapped onto $\theta \in (0, \pi/2)$ via $\Omega = \Omega_0 \tan\theta$ ($\Omega_0 = 2.0$, $d\Omega = \Omega_0 \sec^2\theta\,d\theta$) and evaluated by $n_{\mathrm{quad}}$-point Gauss--Legendre quadrature (default $n_{\mathrm{quad}} = 24$, accuracy $< 10^{-6}$). The $1/N$ magnetization correction (\texttt{compute\_1overN\_magnetization\_correction}) follows from central finite differences in $h$:
+\begin{equation}
+    m^{(1)} = -\frac{2}{\kappa} \frac{\partial \varepsilon_{0,\mathrm{reg}}^{(1)}}{\partial h}, \qquad
+    m \approx m^{(0)} + \frac{m^{(1)}}{N}\Big|_{N=1}.
+    \label{eq:m1_fd}
+\end{equation}
+To prevent an XLA-CUDA nested batched-LU (\texttt{slogdet}) miscompilation observed when wrapping \texttt{vmap} in an outer \texttt{@jax.jit}, only the inner single-$\mathbf{p}$ integrand is JIT-compiled while the outer $\mathbf{p}$-chunk loop applies unjitted \texttt{jax.vmap}, matching CPU reference values to $3\times 10^{-15}$.
+
+\subsection{$1/N$ saddle-point renormalization for the UUD plateau}
+
+On the bare large-$N$ UUD saddle point at $\kappa = 1$, the chemical potential difference satisfies $\frac{d(\mu_A - \mu_B)}{dh} = -\frac{\kappa}{2}$, crossing zero at $h_* \approx 4.15\text{--}4.20J$. Above $h_*$ (including $h = 4.3J$), bare $\mu_A - \mu_B < 0$ renders the uncondensed $\uparrow$-spinon mode at $\mathbf{k}=\mathbf{0}$ (and the $\Delta S^z = +1$ magnon at $K$) slightly negative, whereas below $h_*$ the $B\text{-}C$ mode tilts toward the Y state.
+
+To incorporate $1/N$ feedback into the UUD saddle point while strictly preserving Eq.~\eqref{eq:sp_12eqs} for $Z$ (required for exact single-spinon pole cancellation), \texttt{solve\_uud\_given\_dmu} and \texttt{solve\_uud\_1overN\_renormalized} (\texttt{fluctuation\_1overN\_jax.py}) parameterize the positive-gap UUD manifold by $\Delta\mu \equiv \mu_A - \mu_B > 0$:
+\begin{equation}
+    \begin{aligned}
+        \mu_B &= -\frac{\Delta\mu}{2} + \sqrt{\left(h_{\mathrm{eff}} + \frac{\Delta\mu}{2}\right)^2 + \frac{9}{2} J^2 q^2},\\
+        \mu_A &= \mu_B + \Delta\mu, \qquad
+        \frac{z_B}{z_A} = \frac{\mu_A + h_{\mathrm{eff}}}{3 J q},
+    \end{aligned}
+    \label{eq:uud_dmu_manifold}
+\end{equation}
+solving the bond equation $q - z_A z_B + \mathrm{Re}(\partial E_{\mathrm{zp}}/\partial Q_{AB}^*) = 0$ and the average constraint $\frac{1}{3}n_A^{(0)} + \frac{2}{3}n_B^{(0)} = \kappa$ for $(q, z_A)$ at each $\Delta\mu$. Along this curve, $\frac{d\varepsilon_0^{(0)}}{d\Delta\mu} = \frac{2}{9}(n_A^{(0)} - n_B^{(0)})$, so extremizing the $1/N$ total energy $\varepsilon_{\mathrm{tot}}(\Delta\mu) = \varepsilon_0^{(0)}(\Delta\mu) + \varepsilon_{0,\mathrm{reg}}^{(1)}(\Delta\mu)$ via bounded Brent search enforces $n_A^{\mathrm{tot}} = n_B^{\mathrm{tot}}$ to order $1/N$. Because quantum fluctuations suppress the minority down-spin sublattice $A$ more strongly than $B, C$ ($n_A^{(1)} > n_B^{(1)}$), the renormalized stationarity point shifts to strictly positive $\Delta\mu^* > 0$ (e.g., $\Delta\mu^* = 0.4645J$ at $\kappa=1, h=4.3J, L=12$), opening a clean $\Delta S^z = +1$ magnon gap $\omega_+(K) = \Delta\mu^*$ while preserving $2.7\times 10^{-10}$ single-spinon pole cancellation. (We note that in single-loop 18-mode RPA—without two-loop vertex renormalization of the $B\text{-}C$ bond stiffness—increasing $\Delta\mu$ lowers $\mu_B$ and softens the single-loop $\Delta S^z = -1$ branch near $K$; simultaneously gapping both $\Delta S^z = \pm 1$ branches at $h=4.3J$ requires higher-order two-loop magnon interactions.)
+
+\section{Dynamic Spin Structure Factor in the $12\times 12$ Doubled Nambu Basis}
+
+\subsection{Doubled Nambu basis, vertices, and spectral decomposition}
+
+To accommodate all three spin components $S^x, S^y, S^z$ and their spin-flip combinations $S^\pm = S^x \pm i S^y$ uniformly, \texttt{spectral\_calculation\_jax.py} employs the $12$-component doubled Nambu spinor (Eq.~C3 of Ref.~\cite{Dey2024Field}):
+\begin{equation}
+    \Psi_a(K) = \big(\mathbf{b}_{a\uparrow}(K),\; \mathbf{b}_{a\downarrow}(K),\; \mathbf{b}^*_{a\uparrow}(-K),\; \mathbf{b}^*_{a\downarrow}(-K)\big)^T,
+    \label{eq:nambu12}
+\end{equation}
+where each sub-block runs over sublattices $(A, B, C)$. The $12$-component condensate vector is $Z_\Psi = (\mathbf{z}_\uparrow, \mathbf{z}_\downarrow, \mathbf{z}^*_\uparrow, \mathbf{z}^*_\downarrow)^T$ (\texttt{build\_condensate\_12}). Grouping indices into Block~1 ($\mathcal{I}_1 = \{0,1,2,9,10,11\}$) and Block~2 ($\mathcal{I}_2 = \{3,4,5,6,7,8\}$) with $X_6 = \sigma^x \otimes I_3$, the exact $12\times 12$ Green's function and bond vertices embed block-diagonally (\texttt{\_eval\_G\_psi\_12}, \texttt{build\_bond\_vertices\_12\_jax}):
+\begin{equation}
+    \begin{aligned}
+        \big[G_\Psi(z, \mathbf{p})\big]_{\mathcal{I}_1,\mathcal{I}_1} &= G_\Phi(z, \mathbf{p}),\\
+        \big[G_\Psi(z, \mathbf{p})\big]_{\mathcal{I}_2,\mathcal{I}_2} &= X_6\, G_\Phi^T(-z, -\mathbf{p})\, X_6,\\
+        \big[\Gamma_\Psi^I(\mathbf{k}', \mathbf{k})\big]_{\mathcal{I}_1,\mathcal{I}_1} &= \Gamma^I(\mathbf{k}', \mathbf{k}),\\
+        \big[\Gamma_\Psi^I(\mathbf{k}', \mathbf{k})\big]_{\mathcal{I}_2,\mathcal{I}_2} &= X_6\, \big[\Gamma^I(-\mathbf{k}, -\mathbf{k}')\big]^T X_6.
+    \end{aligned}
+    \label{eq:embed12}
+\end{equation}
+Using the Colpa eigenbases $(M_{\pm\mathbf{k}}, \hat{\Omega}_{\pm\mathbf{k}})$, \texttt{build\_doubled\_eigensystem\_12\_jax} constructs the unified $12$-mode pole decomposition
+\begin{equation}
+    G_\Psi(-ik_0, \mathbf{k}) = \sum_{\alpha=0}^{11} \frac{s_\alpha}{-ik_0 + s_\alpha \varepsilon_\alpha(\mathbf{k})} \mathbf{W}_\alpha(\mathbf{k}) \mathbf{W}_\alpha^\dagger(\mathbf{k}),
+    \label{eq:G12_spectral}
+\end{equation}
+with signs $s = (+1,+1,+1,-1,-1,-1,-1,-1,-1,+1,+1,+1)$ and non-negative quasiparticle energies $\varepsilon_\alpha(\mathbf{k}) \ge 0$.
+
+For an extended Brillouin zone (EBZ) momentum transfer $\mathbf{p}$, intra-cell sublattice phases enter via $F(\mathbf{p}) = \mathrm{diag}(e^{i\mathbf{p}\cdot\boldsymbol{\delta}_A}, e^{i\mathbf{p}\cdot\boldsymbol{\delta}_B}, e^{i\mathbf{p}\cdot\boldsymbol{\delta}_C})$, yielding the $12\times 12$ Zeeman spin vertices (\texttt{build\_spin\_vertices\_12\_jax}, Eq.~C4 of Ref.~\cite{Dey2024Field}):
+\begin{equation}
+    \begin{aligned}
+        J^x(\mathbf{p}) &= \frac{1}{2} \begin{pmatrix} 0 & F & 0 & 0 \\ F & 0 & 0 & 0 \\ 0 & 0 & 0 & F \\ 0 & 0 & F & 0 \end{pmatrix}, \quad
+        J^z(\mathbf{p}) = \frac{1}{2} \begin{pmatrix} F & 0 & 0 & 0 \\ 0 & -F & 0 & 0 \\ 0 & 0 & F & 0 \\ 0 & 0 & 0 & -F \end{pmatrix},\\
+        J^y(\mathbf{p}) &= \frac{1}{2} \begin{pmatrix} 0 & -iF & 0 & 0 \\ iF & 0 & 0 & 0 \\ 0 & 0 & 0 & iF \\ 0 & 0 & -iF & 0 \end{pmatrix}.
+    \end{aligned}
+    \label{eq:spin_vertices_12}
+\end{equation}
+
+\subsection{Five-channel spin-flip RPA and pole cancellation}
+
+To extract Cartesian ($S^{xx}, S^{yy}, S^{zz}$) and spin-flip ($\Delta S^z = -1$: $S^{+-}/2$, $\Delta S^z = +1$: $S^{-+}/2$) channels in a single pass, \texttt{\_compute\_chi\_for\_single\_p} forms five paired left/right vertex operators:
+\begin{equation}
+    \begin{aligned}
+        J^L_c(-\mathbf{p}) &= \left(J^x, J^y, J^z, \tfrac{J^x + i J^y}{\sqrt{2}}, \tfrac{J^x - i J^y}{\sqrt{2}}\right)\Big|_{-\mathbf{p}},\\
+        J^R_c(+\mathbf{p}) &= \left(J^x, J^y, J^z, \tfrac{J^x - i J^y}{\sqrt{2}}, \tfrac{J^x + i J^y}{\sqrt{2}}\right)\Big|_{+\mathbf{p}},
+    \end{aligned}
+    \label{eq:five_channels}
+\end{equation}
+guaranteeing the exact identity $S^{+-}/2 + S^{-+}/2 = S^{xx} + S^{yy}$ (verified to $4\times 10^{-15}$). With retarded frequency $z = \omega + i\eta$ and $72$ particle-hole pairs ($36$ positive + $36$ negative from Eq.~\eqref{eq:G12_spectral}, masking $\mathbf{k} \equiv \mathbf{0}$ and $\mathbf{k}+\mathbf{p} \equiv \mathbf{0} \pmod{\mathbf{G}_{\mathrm{RBZ}}}$ so that the Ward identity matches the saddle-point sum), the leading large-$N$ susceptibility $\chi_{\mathrm{sp}}^c$ and $1/N$ RPA correction $\chi_{\mathrm{fl}}^c$ are
+\begin{equation}
+    \begin{aligned}
+        \chi_{\mathrm{sp}}^c(z, \mathbf{p}) &= \frac{1}{3} u_L^c G_\Psi(z, \mathbf{p}) u_R^c + \chi_{\mathrm{sp,norm}}^c(z, \mathbf{p}),\\
+        \chi_{\mathrm{tot}}^c(z, \mathbf{p}) &= \chi_{\mathrm{sp}}^c(z, \mathbf{p}) + \Lambda_R^c(z, \mathbf{p}) \big[D_A^{-1} - \Pi(z, \mathbf{p}) + \epsilon I\big]^{-1} \Lambda_L^c(z, \mathbf{p}),
+    \end{aligned}
+    \label{eq:chi_rpa_12}
+\end{equation}
+where $u_L^c = Z_\Psi^\dagger J^L_c(-\mathbf{p})$, $u_R^c = J^R_c(\mathbf{p}) Z_\Psi$, and $\Pi, \Lambda_L, \Lambda_R$ each sum the exact condensate tree term and the normal two-spinon loop (with prefactors $1/2N_{\mathrm{sites}}$, $\sqrt{3}/2N_{\mathrm{sites}}$, $3/2N_{\mathrm{sites}}$ matching the doubled-Nambu trace normalization), regularized by $\epsilon = 10^{-10}$. The physical dynamic spin structure factor is
+\begin{equation}
+    S^c(\omega, \mathbf{p}) = \frac{1}{\pi}\mathrm{Im}\,\chi^c(\omega + i\eta, \mathbf{p}), \qquad
+    S_{\mathrm{tot}} = S^{xx} + S^{yy} + S^{zz}.
+    \label{eq:S_physical}
+\end{equation}
+In ordered phases, \texttt{verify\_pole\_cancellation} verifies at $\mathbf{p} = M$ that the spurious single-spinon pole in $\chi_{\mathrm{sp}}$ cancels in $\chi_{\mathrm{tot}}$ to $\sim 10^{-10}$ (scaling as $\mathcal{O}(\eta^2)$).
+
+\paragraph*{Role of all $18$ vs.\ nonzero ($12$) bond fluctuation modes.}
+The parameter \texttt{active\_bonds} selects the bond-fluctuation subspace entering Eq.~\eqref{eq:chi_rpa_12}:
+\begin{itemize}
+    \item \texttt{active\_bonds="all"} (default, $18$ modes): includes $\delta Q_{AB}, \delta Q_{BC}, \delta Q_{CA}$ and their conjugates. In the UUD phase, this cancels both $\uparrow$ and $\downarrow$ single-spinon poles and reproduces all three physical magnon branches (one $\Delta S^z = +1$ arch and two $\Delta S^z = -1$ branches including the exact Larmor mode at $\omega(\Gamma) = \omega(K) = h/2$ and the $M$-point $0.78J$ mode), matching exact three-sublattice linear spin-wave theory.
+    \item \texttt{active\_bonds="nonzero"} ($12$ modes in UUD/V): restricts fluctuations to bonds with $|Q_{rs}| > 10^{-8}$ (omitting $\delta Q_{BC}$ where $Q_{BC} = 0$). In UUD, this preserves the $\Delta S^z = +1$ magnon arch and cancels the flat $1.58J$ spinon pole while omitting the two $\Delta S^z = -1$ magnons and leaving the uncanceled $\downarrow$-spinon V-parabola above $K$ starting at $2.15J$, reproducing Fig.~9(c) of Ref.~\cite{Dey2024Field} feature-for-feature.
+\end{itemize}
+
+\subsection{High-symmetry paths and intensity normalization}
+
+Two Cartesian reciprocal-space paths are built in \texttt{lattice\_utils.py}:
+\begin{enumerate}
+    \item \textbf{RBZ dispersion path ($K_{\mathrm{RBZ}} \to \Gamma \to K_{\mathrm{RBZ}}$, Fig.~11):} $K_{\mathrm{RBZ}} = (0, \frac{4\pi}{3\sqrt{3}})$, where $s_A = s_B = s_C = 0$ and the three bands are degenerate (\texttt{get\_rbz\_dispersion\_path}).
+    \item \textbf{EBZ spectral path ($\Gamma \to M \to K \to \Gamma$, Figs.~9 and 13):} $\Gamma = (0,0)$, $M = (\pi, \frac{\pi}{\sqrt{3}})$, $K = (\frac{4\pi}{3}, 0)$ (\texttt{get\_extended\_bz\_path}), where $K \cdot \mathbf{e}_j \in 2\pi\mathbb{Z}$ folds onto the RBZ $\Gamma$ point.
+\end{enumerate}
+For ordered phases in \texttt{rpa} mode, plots default to peak-normalized logarithmic intensity spanning $[10^{-3}, 1.0]$ (matching Fig.~9 of Ref.~\cite{Dey2024Field}, toggleable via \texttt{-{}-raw-scale} or \texttt{-{}-linear-scale}); for the $\mathbb{Z}_2$ QSL, linear scaling is used by default.
+
+\section{Code Architecture, Safeguards, and Execution Guide}
+
+\subsection{Module organization (\texttt{jax\_d06})}
+
+Table~\ref{tab:modules} summarizes every file in \texttt{jax\_d06} and its role in the pipeline.
+
+\begin{table*}[t]
+\caption{Overview of modules, configuration files, and driver scripts in \texttt{jax\_d06}.}
+\label{tab:modules}
+\begin{ruledtabular}
+\begin{tabular}{ll}
+File & Responsibility \\
+\hline
+\texttt{unit\_vector.in}, \texttt{cellspin.in} & Tripled magnetic unit-cell Bravais vectors $\mathbf{e}_{1,2}$ and sublattice offsets $\boldsymbol{\delta}_{A,B,C}$ \\
+\texttt{IO.py} & 9-bond directed table generator (\texttt{bond.log}), saddle-point \texttt{.dat} and spectral \texttt{.dat.npz} I/O \\
+\texttt{lattice\_utils.py} & $L\times L$ RBZ momentum mesh, RBZ $K\text{--}\Gamma\text{--}K$ path, and EBZ $\Gamma\text{--}M\text{--}K\text{--}\Gamma$ path \\
+\texttt{Hamiltonian\_jax.py} & $6\times 6$ $\hat{H}(\mathbf{k})$, Wirtinger $\partial\hat{H}/\partial Q_{rs}^*$, 18-mode vertices $\Gamma^I_{6,12}$, spin vertices $J^\alpha(\mathbf{p})$, bare $D_A^{-1}$ \\
+\texttt{bogoliubov\_transform\_jax.py} & $6\times 6$ Colpa paraunitary solver, Hellmann--Feynman sums, $12\times 12$ spectral pole decomposition \\
+\texttt{saddle\_point\_optimization\_jax.py} & Symmetry-reduced 6-phase solver (\texttt{qsl}, \texttt{coplanar\_y/v}, \texttt{uud}, \texttt{noncoplanar}, \texttt{fp}) \& residual checks \\
+\texttt{fluctuation\_1overN\_jax.py} & 18-mode Matsubara quadrature for $\varepsilon_{0,\mathrm{reg}}^{(1)}$ and $m^{(1)}$, plus UUD $1/N$ saddle-point renormalization \\
+\texttt{spectral\_calculation\_jax.py} & Five-channel ($S^{xx,yy,zz}$, $S^{+-}/2$, $S^{-+}/2$) SP/RPA calculator, \texttt{active\_bonds} switch, pole check \\
+\texttt{run\_swb\_calculation\_jax.py} & Main CLI driver for single-point saddle points, $1/N$ field scans, and UUD renormalization \\
+\texttt{run\_spectra\_calculation\_jax.py} & Main CLI driver for RBZ dispersion, EBZ spectra, and $\Delta S^z = 0, \pm 1$ spin-flip decomposition plots \\
+\texttt{visualization.py} & Publication-style plotting for spin-split bands, log-normalized heatmaps, and field-scan summaries \\
+\texttt{plot\_spectral\_analysis.py} & Post-processing tool for fixed-momentum frequency slices and re-plotting saved \texttt{.dat.npz} archives \\
+\texttt{test.py}, \texttt{test\_dis.py} & 6-part end-to-end verification suite and standalone spin-split dispersion utility \\
+\end{tabular}
+\end{ruledtabular}
+\end{table*}
+
+\subsection{Key numerical safeguards}
+
+Four critical numerical safeguards are built into \texttt{jax\_d06}:
+\begin{enumerate}
+    \item \textbf{Strict 64-bit arithmetic:} Every module executes \texttt{jax.config.update("jax\_enable\_x64", True)} before allocating arrays, maintaining $10^{-14}\text{--}10^{-16}$ saddle-point residuals and Bogoliubov paraunitarity.
+    \item \textbf{CUDA batched-LU safety caps:} On GPU, calling \texttt{jax.vmap(jnp.linalg.solve)} with large frequency batches ($\ge 64$) or nesting \texttt{@jax.jit} around \texttt{vmap(slogdet)} can trigger XLA-CUDA miscompilation. Both are eliminated by enforcing \texttt{batch\_size <= 32} inside \texttt{calculate\_spectral\_three\_sublattice} and keeping the outer $\mathbf{p}$-chunk \texttt{vmap} unjitted in \texttt{fluctuation\_1overN\_jax.py}; GPU and CPU agree to $\le 2.6\times 10^{-13}$ across all six spectral outputs.
+    \item \textbf{RBZ $\Gamma$-point masking:} Condensed loops mask the entire $\mathbf{k}\equiv \mathbf{0}$ and $\mathbf{k}+\mathbf{p}\equiv \mathbf{0}$ points (rather than individual zero-energy modes), matching $\sum_{\mathbf{k}\neq\mathbf{0}}$ in Eq.~\eqref{eq:eps0_m0} and preserving exact single-spinon pole cancellation.
+    \item \textbf{Safe Cholesky regularization at singular $\mathbf{k}=\mathbf{0}$:} \texttt{\_safe\_bogoliubov\_batch} adds a tiny diagonal shift only if $\lambda_{\min}(\hat{H}(\mathbf{k})) < 10^{-8}$ so that $\mathbf{k}=\mathbf{0}$ passes Cholesky cleanly before being masked out in condensed loops.
+\end{enumerate}
+
+\subsection{End-to-end execution workflow and CLI commands}
+
+All scripts are executed with the JAX-enabled Python interpreter (e.g.\ \texttt{/home/argyibug/anaconda3/bin/python}, defaulting to GPU when available; add \texttt{-{}-device cpu} to force CPU). Outputs are written under \texttt{results/}.
+
+\paragraph*{Step 1: Self-test verification.}
+Run the $6$-part diagnostic suite (bond table, Colpa precision, QSL gap/critical field, $1/N$ order-by-disorder $\Delta E_{\mathrm{noncop-cop}} > 0$ and $\Delta E_{\mathrm{UUD-cop}} < 0$, Y/UUD single-spinon pole cancellation, and QSL spectrum):
+\begin{verbatim}
+python test.py
+\end{verbatim}
+
+\paragraph*{Step 2: Single-point saddle point and $1/N$ corrections.}
+Compare all candidate phases automatically (\texttt{-{}-phase auto}) or target a specific phase (\texttt{qsl}, \texttt{coplanar}, \texttt{coplanar\_y}, \texttt{coplanar\_v}, \texttt{uud}, \texttt{noncoplanar}, \texttt{fp}), optionally computing $\varepsilon_{0,\mathrm{reg}}^{(1)}$ and $m^{(1)}$:
+\begin{verbatim}
+python run_swb_calculation_jax.py \
+  --kappa 1.0 --h 0.5 --L 12 \
+  --phase auto --with-1overN
+\end{verbatim}
+This writes \texttt{results/swb\_k\{kappa\}\_h\{h\}\_\{phase\}\_L\{L\}.dat} and updates the default symlink/file \texttt{results/swb\_L\{L\}.dat}.
+
+\paragraph*{Step 3: Magnetic-field phase-diagram scan (Figs.~4, 5, 7, 8).}
+Scan $h \in [h_{\min}, h_{\max}]$ across all phases and generate multi-panel energy, energy-difference, and magnetization summary figures:
+\begin{verbatim}
+python run_swb_calculation_jax.py \
+  --kappa 1.0 --L 8 --with-1overN \
+  --scan-h 0.0 9.0 19
+\end{verbatim}
+Outputs \texttt{results/field\_scan\_k1\_L8\_1overN.\{npz,png\}}.
+
+\paragraph*{Step 4: $1/N$-renormalized UUD saddle point at $h = 4.3J$.}
+Solve for the positive-gap stationary point $\Delta\mu^*$ on the UUD manifold (or fix a manual gap with \texttt{-{}-dmu 0.12}):
+\begin{verbatim}
+python run_swb_calculation_jax.py \
+  --kappa 1.0 --h 4.3 --L 12 \
+  --phase uud --renormalize-1overN
+\end{verbatim}
+Outputs \texttt{results/swb\_k1\_h4.3\_uud\_renorm\_L12.dat}.
+
+\paragraph*{Step 5: Spinon dispersion and EBZ dynamic spin structure factor.}
+Compute the $K\text{--}\Gamma\text{--}K$ spin-split dispersion (Fig.~11), verify $M$-point pole cancellation (\texttt{-{}-verify}), and compute all five spectral channels ($S^{xx}, S^{yy}, S^{zz}, S^{+-}/2, S^{-+}/2$) plus total $S(\omega,\mathbf{q})$ along $\Gamma\text{--}M\text{--}K\text{--}\Gamma$:
+\begingroup\footnotesize
+\begin{verbatim}
+# (a) Z2 QSL two-spinon continuum (Fig. 9a/13)
+python run_spectra_calculation_jax.py --solve \
+  --kappa 0.2 --h 0.1 --L 12 --phase qsl --mode sp
+
+# (b) Bare UUD stability point (all 3 branches)
+python run_spectra_calculation_jax.py --solve \
+  --kappa 1.0 --h 4.15 --L 12 --phase uud \
+  --mode rpa --active-bonds all --verify
+
+# (c) 1/N-renormalized UUD at h=4.3J (18 modes)
+python run_spectra_calculation_jax.py --solve \
+  --kappa 1.0 --h 4.3 --L 12 --phase uud \
+  --renormalize-1overN --mode rpa --verify
+
+# (d) 12-mode nonzero-bond RPA (Fig. 9c match)
+python run_spectra_calculation_jax.py --solve \
+  --kappa 1.0 --h 4.3 --L 12 --phase uud \
+  --dmu 0.12 --mode rpa --active-bonds nonzero
+\end{verbatim}
+\endgroup
+Each run saves the RBZ dispersion (\texttt{dispersion\_*.png}), total EBZ intensity (\texttt{spectral\_total\_*.png}), Cartesian four-panel plot (\texttt{spectral\_channels\_*.png}), spin-flip four-panel decomposition (\texttt{spectral\_spinflip\_*.png}, suppressible with \texttt{-{}-no-spin-flip}), high-symmetry indices (\texttt{k\_indx\_*.dat}), and NumPy archives (\texttt{spectral\_*\_Channel\_*.dat.npz}) for downstream slicing with \texttt{plot\_spectral\_analysis.py}.
+
+\paragraph*{Step 6: Dispersion inspection and spectral slicing.}
+Inspect spinon bands from a saved saddle-point file or slice saved \texttt{.dat.npz} spectra at fixed momenta/frequencies:
+\begingroup\footnotesize
+\begin{verbatim}
+python test_dis.py --load results/swb_L12.dat
+python plot_spectral_analysis.py \
+  --load results/spectral_Total_Channel_*.npz \
+  --plot-all --log-scale
+\end{verbatim}
+\endgroup
+
+\newpage
+\bibliography{ref}
+\bibliographystyle{apsrev4-1}
+\end{document}

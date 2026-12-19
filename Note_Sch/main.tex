@@ -1,0 +1,719 @@
+  %% Compile with PDFLatex+BibTex->PDF Preview
+\documentclass[aps,prl,twocolumn,superscriptaddress,showpacs,floatfix,longbibliography]{revtex4-1}  
+\usepackage{amsmath,amssymb,wasysym,graphicx}
+\usepackage{times}
+\usepackage[varg]{txfonts}
+\usepackage{textcomp}
+\usepackage{subfigure}
+\usepackage{tabu}
+\usepackage{color}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,citecolor=blue,urlcolor=blue,linkcolor=blue,hyperindex]{hyperref}
+\usepackage{braket}
+\usepackage{overpic}
+\usepackage{clrscode3e} 
+\newcommand{\bl}[1]{{\color{blue}#1}} 
+\newcommand{\rd}[1]{{\color{red}#1}} 
+\newcommand{\og}[1]{{\color{orange}#1}} 
+\usepackage[normalem]{ulem}
+\usepackage{verbatim}
+\allowdisplaybreaks
+
+\usepackage{tikz}
+\usetikzlibrary{shapes}
+\usetikzlibrary{tikzmark,calc}
+\newcommand{\cnum}[1]{\text{\textcircled{\scriptsize #1}}}
+\newcommand{\zck}[1]{{\color{orange} [ZhouChk: #1]}}
+
+\begin{document}
+	\title{Note of Schwinger boson}
+
+\date{\today}
+	
+\begin{abstract}
+
+\end{abstract}
+\maketitle
+
+\section{Schwinger boson representation of spin operators}
+
+Assume that the Hamiltonian takes the form \cite{Dynamical2018Ghioldi,Thermal2024Pomponio}
+\begin{equation}
+    H=\sum_b J_b \mathbf{S}_\alpha \cdot \mathbf{S}_j.
+    \label{eq:Ham}
+\end{equation}
+
+For each bond, the spin operators can be represented in the Schwinger boson formalism as
+\begin{equation}
+    \begin{aligned}
+        \mathbf{S}_\alpha \cdot \mathbf{S}_j &= :B_{\alpha\gamma}^\dagger B_{\alpha\gamma}: - A_{\alpha\gamma}^\dagger A_{\alpha\gamma},\\
+        B_{\alpha\gamma}&=\frac{1}{2}(b_{\alpha\uparrow}b^\dagger_{\gamma\uparrow}+b_{\alpha\downarrow}b^\dagger_{\gamma\downarrow}),\\
+        B^\dagger_{\alpha\gamma}&=\frac{1}{2}(b^\dagger_{\alpha\uparrow}b_{\gamma\uparrow}+b^\dagger_{\alpha\downarrow}b_{\gamma\downarrow}),\\
+        A_{\alpha\gamma}&=\frac{1}{2}(b_{\alpha\uparrow}b_{\gamma\downarrow}-b_{\alpha\downarrow}b_{\gamma\uparrow}),\\
+        A^\dagger_{\alpha\gamma}&=\frac{1}{2}(b^\dagger_{\alpha\uparrow}b^\dagger_{\gamma\downarrow}-b^\dagger_{\alpha\downarrow}b^\dagger_{\gamma\uparrow}),
+    \end{aligned}
+\end{equation}
+where $b_{\alpha\sigma}$ is the Schwinger boson operator and $::$ denotes normal ordering. In the path-integral formalism, we then write
+\begin{equation}
+    \begin{aligned}
+        Z&=\int \mathcal{D}[\bar{b},b] \, \mathcal{D}[\lambda] \, e^{-S},\\
+        S&=\int_0^\beta d\tau \, \biggl[ \sum_\alpha \bar{b}_{\alpha\sigma} \partial_\tau b_{\alpha\sigma} + \mathcal{H}(\bar{b},b) + \mathcal{J}_s \\
+        &\quad + \mathcal{J}_b + i\sum_\alpha \lambda_\alpha (\bar{b}_{\alpha\sigma} b_{\alpha\sigma} - 2S) \biggr],\\
+        \mathcal{J}_s&=\sum_\alpha j_\alpha^{\tau\mu} \mathbf{b}_\alpha^{\tau\dagger}\cdot \sigma^\mu \cdot \mathbf{b}_\alpha^{\tau},\\
+        \mathcal{J}_b&=\sum_\alpha h S^x_\alpha,
+    \end{aligned}
+    \label{eq:pathint}
+\end{equation}
+Using the Hubbard-Stratonovich transformation, we decouple the quartic term in the Hamiltonian and obtain the mean-field Hamiltonian:
+\begin{equation}
+    \begin{aligned}
+        e^{J_b A_{\alpha\gamma}^\dagger A_{\alpha\gamma}}&=\int \mathcal{D}[\bar{W}^A_b, W^A_b] \, e^{-J_b\bar{W}^A_b W^A_b+J_b(-\bar{W}^A_b A_{\alpha\gamma}+W^A_b A^\dagger_{\alpha\gamma})},\\
+        e^{J_b :B_{\alpha\gamma}^\dagger B_{\alpha\gamma}:}&=\int \mathcal{D}[\bar{W}^B_b, W^B_b] \, e^{-J_b\bar{W}^B_b W^B_b+J_b(\bar{W}^B_b B_{\alpha\gamma}+W^B_b B^\dagger_{\alpha\gamma})}.
+    \end{aligned}
+    \label{eq:HS}
+\end{equation}
+
+Note that the signs in Eq.~\ref{eq:HS} differ for $A_{\alpha\gamma}$ and $B_{\alpha\gamma}$ because these terms enter the Hamiltonian with opposite signs. Expanding Eq.~\ref{eq:pathint} around the saddle point, we obtain
+\begin{equation}
+    \begin{aligned}
+        S_{\mathrm{eff}}&=S^{\mathrm{sp}}_{\mathrm{eff}}+\sum_{\alpha_1,\alpha_2}S^{2}_{\alpha_1,\alpha_2}\Delta_{\alpha_1} \Delta_{\alpha_2}+S_{\mathrm{int}},\\
+        S_{\mathrm{eff}}^{\mathrm{sp}}&=-N_{s} \beta \sum_{\delta>0} J_{\delta}\left(B_{\delta}^{2}-A_{\delta}^{2}\right)-2 S N_{s} \beta \lambda-\ln \mathcal{Z}_{\mathrm{bos}}^{\mathrm{sp}},\\
+        \mathcal{Z}_{\mathrm{bos}}^{\mathrm{sp}}&=\int \mathcal{D}[\bar{b},b] \, e^{-S_{\mathrm{bos}}^{\mathrm{sp}}},\\
+        S_{\mathrm{bos}}^{\mathrm{sp}}&=\sum_{k,\omega_n} b^{\dagger}_{k,\omega_n} M_{k,\omega_n} b_{k,\omega_n}
+    \end{aligned}
+    \label{eq:saddle}
+\end{equation}
+
+At the saddle point, the self-consistency equations are\cite{toth2015linear}
+\begin{equation}
+    \begin{aligned}
+        \left.\frac{\partial S_{\mathrm{eff}}}{\partial \phi_{\alpha}}\right|_{\mathrm{sp}}&=\left.\frac{\partial S_{0}}{\partial \phi_{\alpha}}\right|_{\mathrm{sp}}+\frac{1}{2} \operatorname{Tr}\left[\mathcal{G}^{\mathrm{sp}} \frac{\partial \mathcal{G}^{-1}}{\partial \phi_{\alpha}}\right]=0,\\
+        \mathcal{G}^{-1}&=M.
+    \end{aligned}
+    \label{eq:sp_cond}
+\end{equation}
+
+\paragraph*{Meaning of the saddle-point ($N\to\infty$) approximation.}
+To establish a systematic control parameter, the physical $\mathrm{SU}(2)\cong\mathrm{Sp}(2)$ Schwinger boson representation (which has $N=2$ flavors, $\sigma=\uparrow,\downarrow$) is formally generalized to $\mathrm{Sp}(N)$ with $N$ bosonic flavors (not to be confused with the number of lattice sites $N_s$), keeping $\kappa = 2S/N$ fixed and rescaling $J_b \to J_b/N$ \cite{Dynamical2018Ghioldi,Thermal2024Pomponio}. After integrating out the bosons, the effective action scales linearly with $N$, $Z = \int\mathcal{D}[\phi]\,e^{-N\tilde{S}_{\mathrm{eff}}[\phi]}$, so that fluctuations around the saddle point are suppressed as $\Delta\phi \sim \mathcal{O}(1/\sqrt{N})$. Consequently, the saddle-point condition \eqref{eq:sp_cond} becomes exact in the $N\to\infty$ limit and coincides with the Schwinger boson mean-field theory (SBMFT): the auxiliary fields $(\bar{W}^A, W^A, \bar{W}^B, W^B, \lambda)$ are frozen to static, homogeneous values, the local boson-number constraint is relaxed to a global average, and the system reduces to a gas of noninteracting spinons whose Bose condensation signals magnetic long-range order. While this $N\to\infty$ spectrum contains only a two-spinon continuum and spurious density-fluctuation modes, retaining the quadratic Gaussian fluctuations $S^{(2)}$ in Eq.~\eqref{eq:saddle} yields the leading $1/N$ correction for the physical $N=2$ case, which restores emergent gauge interactions, binds pairs of spin-$1/2$ spinons into collective spin-$1$ magnons, and cancels the unphysical charge susceptibility. Unlike the semiclassical large-$S$ (spin-wave) expansion around a classical ordered state, the large-$N$ approach preserves spin-rotational symmetry and RVB singlet structure, making it well suited for frustrated quantum magnets near a quantum melting point.
+
+The mean-field parameters are given by
+\begin{equation}
+    \begin{aligned}
+        W_b^A&=i A_{\delta},\\
+        W_b^B&= B_{\delta},\\
+        \lambda&= \lambda.
+    \end{aligned}
+\end{equation}
+
+In the momentum basis $\psi=\begin{pmatrix} b^{\dagger}_{k,\sigma} \\ b_{-k,\sigma} \end{pmatrix}$, the $M$ matrix is defined by
+\begin{equation}
+    \begin{aligned}
+        \psi^\dagger M\psi
+        &=\begin{pmatrix} b_{k,\sigma} & b_{-k,\sigma}^\dagger \end{pmatrix}
+        \begin{pmatrix} A & B \\ C & D \end{pmatrix}
+        \begin{pmatrix} b^{\dagger}_{k,\sigma} \\ b_{-k,\sigma} \end{pmatrix}\\
+        &=A b_{k,\sigma}b^{\dagger}_{k,\sigma}
+        +B b_{k,\sigma}b_{-k,\sigma}
+        +C b_{-k,\sigma}^\dagger b^{\dagger}_{k,\sigma}
+        +D b_{-k,\sigma}^\dagger b_{-k,\sigma}.
+    \end{aligned}
+    \label{eq:cont0}
+\end{equation}
+
+Thus, because of the sign difference in Eq.~\ref{eq:HS}, each bond in Eq.~\ref{eq:Ham} contributes the following operator terms to $M$ in the momentum basis:
+\begin{equation}
+    \begin{aligned}
+        &b^\dagger_{\alpha,-k,\sigma}b_{\gamma,-k,\sigma},
+        &&b_{\alpha,k,\sigma}b^\dagger_{\gamma,k,\sigma}, \\
+        &b_{\alpha,k,\uparrow}b_{\gamma,-k,\downarrow},
+        &-&b_{\alpha,k,\downarrow}b_{\gamma,-k,\uparrow},\\
+        &b^\dagger_{\alpha,-k,\uparrow}b^\dagger_{\gamma,k,\downarrow},
+        &-&b^\dagger_{\alpha,-k,\downarrow}b^\dagger_{\gamma,k,\uparrow}.
+    \end{aligned}
+    \label{eq:r2m}
+\end{equation}
+Here, we assume the Fourier transform
+\begin{equation}
+    \begin{aligned}
+        b_{\alpha}=\frac{1}{N} \sum_k b_{k} e^{i k\cdot r_\alpha},\qquad
+        b_{\alpha}^{\dagger}=\frac{1}{N} \sum_k b_{k}^{\dagger} e^{-i k\cdot r_\alpha},
+    \end{aligned}
+    \label{eq:FT}
+\end{equation}
+without imposing any a priori order. This gives
+\begin{equation}
+    \begin{aligned}
+        B_{\alpha\gamma}+B_{\alpha\gamma}^\dagger
+        &=\frac{1}{2}\left(b_{\alpha\uparrow}b^\dagger_{\gamma\uparrow}+b_{\alpha\downarrow}b^\dagger_{\gamma\downarrow}\right)
+        +\frac{1}{2}\left(b^\dagger_{\alpha\uparrow}b_{\gamma\uparrow}+b^\dagger_{\alpha\downarrow}b_{\gamma\downarrow}\right)\\
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\alpha,k,\uparrow}b^\dagger_{\gamma,k,\uparrow} e^{ik\cdot r_{\alpha\gamma}}
+        +b_{\alpha,k,\downarrow}b^\dagger_{\gamma,k,\downarrow} e^{ik\cdot r_{\alpha\gamma}}\\
+        &\qquad +b^\dagger_{\alpha,-k,\uparrow}b_{\gamma,-k,\uparrow} e^{-ik\cdot r_{\alpha\gamma}}
+        +b^\dagger_{\alpha,-k,\downarrow}b_{\gamma,-k,\downarrow} e^{-ik\cdot r_{\alpha\gamma}}
+        \Big].
+    \end{aligned}
+    \label{eq:contB1}
+\end{equation}
+with $r_{\alpha\gamma}=r_j-r_\alpha$. Considering the bond $(i,j)$ and the bond $(j,i)$, we have $r_{\gamma\alpha}=-r_{\alpha\gamma}$. For the bond $(i,j)$,
+\begin{equation}
+    \begin{aligned}
+        B_{\alpha\gamma}+B_{\alpha\gamma}^\dagger
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\alpha,k,\uparrow}b^\dagger_{\gamma,k,\uparrow} e^{ik\cdot r_{\alpha\gamma}}
+        +b_{\alpha,k,\downarrow}b^\dagger_{\gamma,k,\downarrow} e^{ik\cdot r_{\alpha\gamma}}\\
+        &\qquad +b^\dagger_{\alpha,-k,\uparrow}b_{\gamma,-k,\uparrow} e^{ik\cdot r_{\alpha\gamma}}
+        +b^\dagger_{\alpha,-k,\downarrow}b_{\gamma,-k,\downarrow} e^{ik\cdot r_{\alpha\gamma}}
+        \Big],
+    \end{aligned}
+    \label{eq:contB2}
+\end{equation}
+where we label these terms as \cnum{1}--\cnum{4}. For the bond $(j,i)$,
+\begin{equation}
+    \begin{aligned}
+        B_{\gamma\alpha}+B_{\gamma\alpha}^\dagger
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\gamma,k,\uparrow}b^\dagger_{\alpha,k,\uparrow} e^{-ik\cdot r_{\alpha\gamma}}
+        +b_{\gamma,k,\downarrow}b^\dagger_{\alpha,k,\downarrow} e^{-ik\cdot r_{\alpha\gamma}}\\
+        &\qquad +b^\dagger_{\gamma,-k,\uparrow}b_{\alpha,-k,\uparrow} e^{-ik\cdot r_{\alpha\gamma}}
+        +b^\dagger_{\gamma,-k,\downarrow}b_{\alpha,-k,\downarrow} e^{-ik\cdot r_{\alpha\gamma}}
+        \Big],
+    \end{aligned}
+    \label{eq:contB3}
+\end{equation}
+where we label these terms as \cnum{5}--\cnum{8}. Combining the contributions from the two bonds, we obtain
+\begin{equation}
+    \begin{aligned}
+        \cnum{1}+\cnum{5} &\rightarrow \cos k, & \cnum{2}+\cnum{6} &\rightarrow \cos k,\\
+        \cnum{3}+\cnum{7} &\rightarrow \cos k, & \cnum{4}+\cnum{8} &\rightarrow \cos k.
+    \end{aligned}
+    \label{eq:cont1}
+\end{equation}
+
+For the $A$ term, we start from the definitions
+\begin{equation}
+    \begin{aligned}
+        A_{\alpha\gamma}&=\frac{1}{2}\left(b_{\alpha\uparrow}b_{\gamma\downarrow}-b_{\alpha\downarrow}b_{\gamma\uparrow}\right),\\
+        A^\dagger_{\alpha\gamma}&=\frac{1}{2}\left(b^\dagger_{\alpha\uparrow}b^\dagger_{\gamma\downarrow}-b^\dagger_{\alpha\downarrow}b^\dagger_{\gamma\uparrow}\right).
+    \end{aligned}
+\end{equation}
+If $W_{A_{\alpha\gamma}}$ is real, we use the combinations
+\begin{equation}
+    \begin{aligned}
+        A_{\alpha\gamma}+A^{\dagger}_{\alpha\gamma}, \qquad A_{\gamma\alpha}+A^{\dagger}_{\gamma\alpha}.
+    \end{aligned}
+\end{equation}
+If $W_{A_{\alpha\gamma}}$ is imaginary, we use the combinations involving the imaginary unit $i$:
+\begin{equation}
+    \begin{aligned}
+        i\left(A_{\alpha\gamma}-A^{\dagger}_{\alpha\gamma}\right), \qquad i\left(-A_{\gamma\alpha}+A^{\dagger}_{\gamma\alpha}\right).
+    \end{aligned}
+\end{equation}
+Using the Fourier transform in Eq.~\ref{eq:FT}, this reduces to
+\begin{equation}
+    \begin{aligned}
+        A_{\alpha\gamma}-A^\dagger_{\alpha\gamma}
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\alpha,k,\uparrow}b_{\gamma,-k,\downarrow}
+        e^{i k\cdot r_{\alpha\gamma}}
+        -b_{\alpha,k,\downarrow}b_{\gamma,-k,\uparrow}
+        e^{i k\cdot r_{\alpha\gamma}}\\
+        &\qquad -b^\dagger_{\alpha,k,\uparrow}b^\dagger_{\gamma,-k,\downarrow}
+        e^{-i k\cdot r_{\alpha\gamma}}
+        +b^\dagger_{\alpha,k,\downarrow}b^\dagger_{\gamma,-k,\uparrow}
+        e^{-i k\cdot r_{\alpha\gamma}}
+        \Big].
+    \end{aligned}
+    \label{eq:contA1-Q0}
+\end{equation}
+For the bond $(i,j)$, this gives
+\begin{equation}
+    \begin{aligned}
+        A_{\alpha\gamma}-A^\dagger_{\alpha\gamma}
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\alpha,k,\uparrow}b_{\gamma,-k,\downarrow}
+        e^{i k\cdot r_{\alpha\gamma}}
+        -b_{\alpha,k,\downarrow}b_{\gamma,-k,\uparrow}
+        e^{i k\cdot r_{\alpha\gamma}}\\
+        &\qquad -b^\dagger_{\alpha,k,\uparrow}b^\dagger_{\gamma,-k,\downarrow}
+        e^{-i k\cdot r_{\alpha\gamma}}
+        +b^\dagger_{\alpha,k,\downarrow}b^\dagger_{\gamma,-k,\uparrow}
+        e^{-i k\cdot r_{\alpha\gamma}}
+        \Big].
+    \end{aligned}
+    \label{eq:contA2-Q0}
+\end{equation}
+where we label these terms as \cnum{1}--\cnum{4}. For the bond $(j,i)$, using $r_{\gamma\alpha}=-r_{\alpha\gamma}$, we have
+\begin{equation}
+    \begin{aligned}
+        -A_{\gamma\alpha}+A^\dagger_{\gamma\alpha}
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\gamma,k,\uparrow}b_{\alpha,-k,\downarrow}
+        e^{-i k\cdot r_{\alpha\gamma}}
+        -b_{\gamma,k,\downarrow}b_{\alpha,-k,\uparrow}
+        e^{-i k\cdot r_{\alpha\gamma}}\\
+        &\qquad -b^\dagger_{\gamma,k,\uparrow}b^\dagger_{\alpha,-k,\downarrow}
+        e^{i k\cdot r_{\alpha\gamma}}
+        +b^\dagger_{\gamma,k,\downarrow}b^\dagger_{\alpha,-k,\uparrow}
+        e^{i k\cdot r_{\alpha\gamma}}
+        \Big],
+    \end{aligned}
+    \label{eq:contA3-Q0}
+\end{equation}
+where we label these terms as \cnum{5}--\cnum{8}. Therefore, we have
+\begin{equation}
+    \begin{aligned}
+        &\cnum{1}^{\dagger}=\cnum{3},
+        & \cnum{2}^{\dagger}=\cnum{4},\\
+        &\cnum{5}^{\dagger}=\cnum{7},
+        & \cnum{6}^{\dagger}=\cnum{8}.
+    \end{aligned}
+    \label{eq:contA-herm}
+\end{equation}
+
+Combining the contributions from the two bonds, we obtain
+\begin{equation}
+    \begin{aligned}
+        \cnum{1}+\cnum{5} &\rightarrow \sin(k\cdot r_{\alpha\gamma}),
+        & \cnum{2}+\cnum{6} &\rightarrow -\sin(k\cdot r_{\alpha\gamma}),\\
+        \cnum{3}+\cnum{7} &\rightarrow \sin(k\cdot r_{\alpha\gamma}),
+        & \cnum{4}+\cnum{8} &\rightarrow -\sin(k\cdot r_{\alpha\gamma}).
+    \end{aligned}
+    \label{eq:contA-Q0}
+\end{equation}
+Thus, the $A$ term reduces to a combination of $\pm\sin(k\cdot r_{\alpha\gamma})$ contributions.
+
+Therefore, by rewriting
+\begin{equation}
+    \mathbf{S}_\alpha\cdot\mathbf{S}_j
+    =\frac{1}{2}\left(\mathbf{S}_\alpha\cdot\mathbf{S}_j+\mathbf{S}_j\cdot\mathbf{S}_\alpha\right),
+\end{equation}
+we can transform the Schwinger boson representation into a combination of $\cos$ and $\sin$ terms.
+Note that we do not assume any a priori order in this process.
+When applying this to the triangular lattice, we assume a $120^\circ$ ordered state, with a magnetic unit cell containing three sites.
+We then list all bonds within and between magnetic unit cells and calculate each bond's contribution to $M$.
+Finally, we solve the self-consistency equations to obtain the mean-field parameters and the spinon spectrum.
+
+\section{\textit{A priori} order}
+
+Although the Schwinger boson mean-field theory does not require any
+\textit{a priori} order, it is helpful to add a priori order to the
+system to ensure that the solution converges to the correct saddle
+point. Following Refs.~\cite{Natural1997Trumper,Nonclassical1993Ceccatto,gazza1993schwinger},
+we add a priori $120^\circ$ order to the system, which is a spiral phase
+$\mathbf{S}=(S\cos Q,S\sin Q,0)$. Assuming there is magnetic order in a
+plane in the classical limit ($S\to\infty$), we have
+\begin{equation}
+    \begin{aligned}
+        \mathbf{S}_\alpha \cdot \mathbf{S}_\gamma
+        &= S^2 \cos(\Delta\theta)\\
+        &= |B_{\alpha\gamma}|^2 - |A_{\alpha\gamma}|^2.
+    \end{aligned}
+\end{equation}
+
+Then, we can set $B_{\alpha\gamma}\sim S\cos(\Delta\theta/2)$ and
+$A_{\alpha\gamma}\sim S\sin(\Delta\theta/2)$ as the initial values of the
+mean-field parameters. Therefore, with the magnetic unit cell
+$\{\alpha\}$, the Fourier transform of the Bose operators becomes
+\begin{equation}
+    b_{\alpha\sigma}=\frac{1}{N}\sum_k b_{k\sigma}
+    e^{i(k+\sigma Q/2)\cdot r_\alpha},
+\end{equation}
+where the spin-dependent shift is $k\to k+\sigma Q/2$.
+
+However, for the triangle
+$\{r_{01},r_{02},r'_{02}\}
+=\{(1,0),(1/2,\sqrt{3}/2),(-1/2,\sqrt{3}/2)\}$,
+it forms the set of equations
+\begin{equation}
+    \left\{
+    \begin{array}{l}
+        q_1+0=\pi/3+2k\pi,\\
+        -q_1/2+\sqrt{3}/2\,q_2=-\pi/3+2n\pi,\\
+        q_1/2+\sqrt{3}/2\,q_2=\pi/3+2m\pi.
+    \end{array}
+    \right.
+\end{equation}
+Its solution is given by $(q_1,q_2)=(\pi/3,\pi/\sqrt{3})$ and
+$(k,n,m)=(0,1/2,0)$.
+
+Therefore, with $Q=(q_1,q_2)$ and an additional phase $\pi$ for
+$r_{01}$, Eqs.~\ref{eq:contB2} and \ref{eq:contB3} become
+\begin{equation}
+    \begin{aligned}
+        B_{\alpha\gamma}+B_{\alpha\gamma}^\dagger
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\alpha,k,\uparrow}b^\dagger_{\gamma,k,\uparrow} e^{i(k+Q/2)\cdot r_{\alpha\gamma}}
+        +b_{\alpha,k,\downarrow}b^\dagger_{\gamma,k,\downarrow} e^{i(k-Q/2)\cdot r_{\alpha\gamma}}\\
+        &\qquad +b^\dagger_{\alpha,-k,\uparrow}b_{\gamma,-k,\uparrow} e^{i(k-Q/2)\cdot r_{\alpha\gamma}}
+        +b^\dagger_{\alpha,-k,\downarrow}b_{\gamma,-k,\downarrow} e^{i(k+Q/2)\cdot r_{\alpha\gamma}}
+        \Big],
+    \end{aligned}
+    \label{eq:contB2-Q0}
+\end{equation}
+
+\begin{equation}
+    \begin{aligned}
+        B_{\gamma\alpha}+B_{\gamma\alpha}^\dagger
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\alpha,k,\uparrow}b^\dagger_{\gamma,k,\uparrow} e^{-i(k+Q/2)\cdot r_{\alpha\gamma}}
+        +b_{\alpha,k,\downarrow}b^\dagger_{\gamma,k,\downarrow} e^{-i(k-Q/2)\cdot r_{\alpha\gamma}}\\
+        &\qquad +b^\dagger_{\alpha,-k,\uparrow}b_{\gamma,-k,\uparrow} e^{-i(k-Q/2)\cdot r_{\alpha\gamma}}
+        +b^\dagger_{\alpha,-k,\downarrow}b_{\gamma,-k,\downarrow} e^{-i(k+Q/2)\cdot r_{\alpha\gamma}}
+        \Big],
+    \end{aligned}
+    \label{eq:contB3-Q0}
+\end{equation}
+
+\begin{equation}
+    \begin{aligned}
+        A_{\alpha\gamma}-A^\dagger_{\alpha\gamma}
+        &=\frac{1}{2}\sum_{k}\Big[
+        b_{\alpha,k,\uparrow}b_{\gamma,-k,\downarrow}
+        e^{i (k+Q/2)\cdot r_{\alpha\gamma}}\\
+        &\qquad-b_{\alpha,k,\downarrow}b_{\gamma,-k,\uparrow}
+        e^{i (k-Q/2)\cdot r_{\alpha\gamma}}\\
+        &\qquad -b^\dagger_{\alpha,k,\uparrow}b^\dagger_{\gamma,-k,\downarrow}
+        e^{-i (k+Q/2)\cdot r_{\alpha\gamma}}\\
+        &\qquad+b^\dagger_{\alpha,k,\downarrow}b^\dagger_{\gamma,-k,\uparrow}
+        e^{-i (k-Q/2)\cdot r_{\alpha\gamma}}
+        \Big].
+    \end{aligned}
+    \label{eq:contA2-Q0-priori}
+\end{equation}
+where we label these terms as \cnum{1}--\cnum{4}. For the bond
+$(\gamma,\alpha)$, using $r_{\gamma\alpha}=-r_{\alpha\gamma}$, we have
+\begin{equation}
+    \begin{aligned}
+        -A_{\gamma\alpha}+A^\dagger_{\gamma\alpha}
+        &=\frac{i}{2}\sum_{k}\Big[
+        b_{\gamma,k,\uparrow}b_{\alpha,-k,\downarrow}
+        e^{-i (k+Q/2)\cdot r_{\alpha\gamma}}\\
+        &\qquad-b_{\gamma,k,\downarrow}b_{\alpha,-k,\uparrow}
+        e^{-i (k-Q/2)\cdot r_{\alpha\gamma}}\\
+        &\qquad-b^\dagger_{\gamma,k,\uparrow}b^\dagger_{\alpha,-k,\downarrow}
+        e^{- i (k+Q/2)\cdot r_{\alpha\gamma}}\\
+        &\qquad+b^\dagger_{\gamma,k,\downarrow}b^\dagger_{\alpha,-k,\uparrow}
+        e^{- i (k-Q/2)\cdot r_{\alpha\gamma}}
+        \Big],
+    \end{aligned}
+    \label{eq:contA3-Q0-priori}
+\end{equation}
+
+\section{Numerical implementation (\texttt{jax\_d05})}
+
+This section summarizes the end-to-end numerical workflow implemented in \texttt{jax\_d05}, covering lattice construction, saddle-point optimization (both zero and finite temperature), and dynamical spin structure factor calculations at the saddle-point (SP) and $1/N$ Gaussian-fluctuation (RPA) levels \cite{Dynamical2018Ghioldi,Thermal2024Pomponio}.
+
+\subsection{Lattice geometry and reduced $4\times 4$ BdG Hamiltonian}
+
+For the two-dimensional triangular lattice, the primitive lattice vectors and reciprocal basis vectors are
+\begin{equation}
+    \begin{aligned}
+        \mathbf{a}_1 &= (1,\, 0), &
+        \mathbf{a}_2 &= \left(\tfrac{1}{2},\, \tfrac{\sqrt{3}}{2}\right),\\
+        \mathbf{b}_1 &= \left(2\pi,\, -\tfrac{2\pi}{\sqrt{3}}\right), &
+        \mathbf{b}_2 &= \left(0,\, \tfrac{4\pi}{\sqrt{3}}\right),
+    \end{aligned}
+\end{equation}
+satisfying $\mathbf{a}_i \cdot \mathbf{b}_j = 2\pi \delta_{ij}$. Momenta are parameterized on an $L_1 \times L_2$ Brillouin-zone mesh ($L_2=L_1$, $N_s=L_1 L_2$) by the lattice-projected coordinates
+\begin{equation}
+    (k_1, k_2) = (\mathbf{k}\cdot\mathbf{a}_1,\, \mathbf{k}\cdot\mathbf{a}_2) = \left(\frac{2\pi n_1}{L_1},\, \frac{2\pi n_2}{L_2}\right),
+\end{equation}
+with $n_1, n_2 \in \{0, \dots, L_1-1\}$. Spontaneous $\mathrm{SU}(2)$ symmetry breaking is selected by a finite-size symmetry-breaking field $h = 1/N_s$ along the local $x$ axis, which recovers the proper thermodynamic limit $\lim_{h\to 0}\lim_{N_s\to\infty}$ \cite{Dynamical2018Ghioldi}.
+
+Starting from the three-sublattice magnetic unit cell (\texttt{unit\_vector.in}, \texttt{cellspin.in}), \texttt{IO.py} enumerates all $18$ directed nearest-neighbor bonds (\texttt{bond.log}) and converts them into a numeric table storing lattice displacements $\mathbf{r}^{\mathrm{lat}}_{ij}$, real-space displacements $\mathbf{r}_{ij}$, and sublattice-pair bond types $t \in \{0,1,2\}$. In the local $120^\circ$ rotating reference frame, the three sublattices become equivalent and the Hamiltonian is folded onto a single-site $4\times 4$ Bogoliubov--de Gennes (BdG) matrix (\texttt{Hamiltonian\_jax.py}) in the spinor basis
+\begin{equation}
+    \psi_{\mathbf{k}} = \begin{pmatrix}
+        b_{\mathbf{k}\uparrow} &
+        b_{\mathbf{k}\downarrow} &
+        b^\dagger_{-\mathbf{k}\downarrow} &
+        b^\dagger_{-\mathbf{k}\uparrow}
+    \end{pmatrix}^T, \qquad
+    g = \mathrm{diag}(+1,+1,-1,-1).
+    \label{eq:code_basis}
+\end{equation}
+Taking the three directed nearest-neighbor vectors in lattice coordinates,
+\begin{equation}
+    \boldsymbol{\delta}_1 = (1,0),\qquad
+    \boldsymbol{\delta}_2 = (-1,1),\qquad
+    \boldsymbol{\delta}_3 = (0,-1),
+\end{equation}
+and applying the spinor $\pi$-phase shift to the $\pm(\frac{1}{2}, \frac{\sqrt{3}}{2})$ bonds (so that the effective half-wave-vector phase satisfies $\tilde{q}_a = \pi/3$ on all three directed bonds $a=1,2,3$), the uniform ansatz $A_1=A_2=A_3=iA$ ($A\in\mathbb{R}$) and $B_1=B_2=B_3=B$ ($B\in\mathbb{R}$) yields the Hermitian matrix
+\begin{equation}
+    H_{\mathbf{k}} =
+    \begin{pmatrix}
+        \lambda + \gamma^B_{\mathbf{k}-} & h/2 & \gamma^A_{\mathbf{k}-} & 0 \\
+        h/2 & \lambda + \gamma^B_{\mathbf{k}+} & 0 & -\gamma^A_{\mathbf{k}+} \\
+        \gamma^A_{\mathbf{k}-} & 0 & \lambda + \gamma^B_{\mathbf{k}-} & h/2 \\
+        0 & -\gamma^A_{\mathbf{k}+} & h/2 & \lambda + \gamma^B_{\mathbf{k}+}
+    \end{pmatrix},
+    \label{eq:Hcode}
+\end{equation}
+where the bond form factors (including exchange couplings $J_a \equiv J_a^+ = (J_a^z + J_a^{xy})/2$) are
+\begin{equation}
+    \begin{aligned}
+        \gamma^B_{\mathbf{k}\pm} &= \sum_{a=1}^{3} J_a B_a \cos(\mathbf{k}\cdot\boldsymbol{\delta}_a \pm \tilde{q}_a),\\
+        \gamma^A_{\mathbf{k}\pm} &= \sum_{a=1}^{3} J_a A_a \sin(\mathbf{k}\cdot\boldsymbol{\delta}_a \pm \tilde{q}_a).
+    \end{aligned}
+    \label{eq:gamma_code}
+\end{equation}
+Note that $\gamma^B_{\mathbf{k}\pm}$ and $\gamma^A_{\mathbf{k}\pm}$ are equivalent to Eqs.~(25)--(27) of Ref.~\cite{Dynamical2018Ghioldi} up to a basis permutation and chirality convention $\mathbf{Q}\to -\mathbf{Q}$, while the $\pi$-shift absorbs the sign flip $B_2=-B_1$ into uniform $B_1=B_2=B_3$. The saddle-point inverse Green's function in Matsubara frequency is $\mathcal{G}_{\mathrm{sp}}^{-1}(\mathbf{k}, i\omega_n) = i\omega_n g + H_{\mathbf{k}}$.
+
+\subsection{Paraunitary Bogoliubov diagonalization and saddle-point optimization}
+
+When $H_{\mathbf{k}}$ is positive definite across the Brillouin zone, it is diagonalized at each $\mathbf{k}$ via Colpa's paraunitary algorithm (\texttt{bogoliubov\_transform\_jax.py}):
+\begin{enumerate}
+    \item Compute the upper-triangular Cholesky factor $R$ such that $H_{\mathbf{k}} = R^\dagger R$.
+    \item Diagonalize the Hermitian matrix $R g R^\dagger = U_n E U_n^\dagger$ with eigenvalues sorted in descending order ($E_0 \ge E_1 > 0 > E_2 \ge E_3$).
+    \item Construct the paraunitary Bogoliubov matrix and positive spinon energies:
+    \begin{equation}
+        U_{\mathbf{k}} = R^{-1} U_n (g E)^{1/2}, \qquad
+        \varepsilon_{\mathbf{k},a} = g_{aa} E_a > 0,
+    \end{equation}
+    which satisfy $U_{\mathbf{k}}^\dagger H_{\mathbf{k}} U_{\mathbf{k}} = \mathrm{diag}(\varepsilon_{\mathbf{k}})$ and $U_{\mathbf{k}} g U_{\mathbf{k}}^\dagger = g$.
+\end{enumerate}
+The single-spinon propagator admits the simple-pole decomposition \cite{Thermal2024Pomponio}
+\begin{equation}
+    \mathcal{G}^{\mathrm{sp}}(\mathbf{k}, i\omega_n) = \sum_{a=0}^{3} \frac{T_{\mathbf{k}}^{(a)}}{i\omega_n + \tilde{\varepsilon}_{\mathbf{k},a}},
+    \label{eq:Gsp_poles}
+\end{equation}
+with rank-1 residue matrices $T_{\mathbf{k}}^{(a)} = g_{aa}\,\mathbf{u}_{\mathbf{k},a}\mathbf{u}_{\mathbf{k},a}^\dagger$ (where $\mathbf{u}_{\mathbf{k},a}$ is the $a$-th column of $U_{\mathbf{k}}$) and signed energies $\tilde{\varepsilon}_{\mathbf{k},a} = g_{aa}\varepsilon_{\mathbf{k},a}$.
+
+To treat zero-temperature and finite-temperature saddle points uniformly (\texttt{saddle\_point\_sum\_jax}), we define the thermally weighted Bogoliubov correlator
+\begin{equation}
+    W_{\mathbf{k}} = U_{\mathbf{k}}\,\mathrm{diag}(w_{\mathbf{k}})\,U_{\mathbf{k}}^\dagger,
+\end{equation}
+where
+\begin{equation}
+    w_{\mathbf{k},a} =
+    \begin{cases}
+        1, & T = 0,\\[2pt]
+        \coth\!\left(\dfrac{\beta \varepsilon_{\mathbf{k},a}}{2}\right) = 1 + 2 n_B(\varepsilon_{\mathbf{k},a}), & T = \beta^{-1} > 0,
+    \end{cases}
+    \label{eq:thermal_weight}
+\end{equation}
+with $n_B(x) = (e^{\beta x} - 1)^{-1}$. Denoting by $M_\lambda = I_4$, $M_B(\mathbf{k}) = \frac{1}{J}\frac{\partial H_{\mathbf{k}}}{\partial B}\big|_{\text{type }0}$, and $M_A(\mathbf{k}) = \frac{1}{J}\frac{\partial H_{\mathbf{k}}}{\partial A}\big|_{\text{type }0}$ the template matrices built from the bond table (with $J$ canceling between $\partial S_0/\partial \phi$ and $\partial \mathcal{G}^{-1}/\partial \phi$), the self-consistency equations read
+\begin{equation}
+    \begin{aligned}
+        2S &= \frac{1}{4 N_s}\sum_{\mathbf{k}} \mathrm{Tr}\!\left[(W_{\mathbf{k}} - I_4) M_\lambda\right],\\
+        B &= \frac{1}{8 N_s}\sum_{\mathbf{k}} \mathrm{Tr}\!\left[W_{\mathbf{k}} M_B(\mathbf{k})\right],\\
+        iA &= \frac{1}{8 N_s}\sum_{\mathbf{k}} \mathrm{Tr}\!\left[W_{\mathbf{k}} M_A(\mathbf{k})\right],
+    \end{aligned}
+    \label{eq:sp_code_eqs}
+\end{equation}
+which reproduce Eq.~(37) of Ref.~\cite{Dynamical2018Ghioldi} at $T=0$ and Eqs.~(11)--(14) of Ref.~\cite{Thermal2024Pomponio} at finite $T$.
+
+Numerically (\texttt{saddle\_point\_optimization\_jax.py}, \texttt{run\_swb\_calculation\_jax.py}), Eq.~\eqref{eq:sp_code_eqs} is solved by a nested two-level scheme:
+\begin{enumerate}
+    \item \textbf{Inner loop ($\lambda$):} For fixed $(A, B)$, locate the gapless boundary $\lambda_{\min}$ where $\min_{\mathbf{k}}\lambda_{\min}(H_{\mathbf{k}}) = 10^{-5}/\sqrt{N_s}$ using \texttt{fsolve}, then minimize $(\langle n \rangle - 2S)^2$ via \texttt{trust-constr} subject to positive definiteness of $H_{\mathbf{k}}$.
+    \item \textbf{Outer loop ($A, B$):} Minimize $[\mathrm{Im}(A_{\mathrm{calc}} - iA)]^2 + (B_{\mathrm{calc}} - B)^2$ using Nelder--Mead, writing converged parameters to \texttt{results/swb\_L\{L1\}.dat} (or \texttt{results/swb\_L\{L1\}\_beta\{beta\}.dat} at finite $T$).
+\end{enumerate}
+
+\subsection{Dynamical spin susceptibility and lab-frame transformation}
+
+Using the physical spin coupling $\mathcal{J}_s = \frac{1}{2}\sum_i j_i^{\tau\mu}\mathbf{b}_i^{\tau\dagger}\cdot\sigma^\mu\cdot\mathbf{b}_i^\tau$ \cite{Thermal2024Pomponio}, the external spin vertices in the basis \eqref{eq:code_basis} are
+\begin{equation}
+    \begin{aligned}
+        u^z &= \frac{1}{2}\mathrm{diag}(1,-1,-1,1),\\
+        u^x &= \frac{1}{2}\begin{pmatrix}\sigma^x & 0 \\ 0 & \sigma^x\end{pmatrix},\qquad
+        u^y = \frac{1}{2}\begin{pmatrix}\sigma^y & 0 \\ 0 & \sigma^y\end{pmatrix},
+    \end{aligned}
+\end{equation}
+with $u^\pm = u^x \pm i u^y$. Because the local frame rotates in the $xy$ plane by $\mathbf{Q}\cdot\mathbf{r}_i$ with ordering wave vector $\mathbf{Q} = (\frac{2\pi}{3}, \frac{4\pi}{3})$ (in lattice coordinates), the laboratory-frame spin operators transform as
+\begin{equation}
+    \begin{aligned}
+        S^z(\mathbf{q}) &= \tilde{S}^z(\mathbf{q}),\\
+        S^x(\mathbf{q}) &= \frac{1}{2}\big[\tilde{S}^+(\mathbf{q}+\mathbf{Q}) + \tilde{S}^-(\mathbf{q}-\mathbf{Q})\big],\\
+        S^y(\mathbf{q}) &= \frac{1}{2i}\big[\tilde{S}^+(\mathbf{q}+\mathbf{Q}) - \tilde{S}^-(\mathbf{q}-\mathbf{Q})\big].
+    \end{aligned}
+\end{equation}
+Since $2\mathbf{Q}\not\equiv \mathbf{0}$ on the triangular lattice, anomalous $\langle \tilde{S}^+\tilde{S}^+\rangle$ and $\langle \tilde{S}^-\tilde{S}^-\rangle$ correlators vanish by momentum conservation, giving the exact laboratory-frame susceptibilities:
+\begin{equation}
+    \begin{aligned}
+        \chi^{zz}_{\mathrm{lab}}(\mathbf{q}, z) &= \tilde{\chi}^{zz}(\mathbf{q}, z),\\
+        \chi^{xx}_{\mathrm{lab}}(\mathbf{q}, z) &= \chi^{yy}_{\mathrm{lab}}(\mathbf{q}, z) \\
+        &= \frac{1}{4}\Big[\tilde{\chi}^{+-}(\mathbf{q}+\mathbf{Q}, z) + \tilde{\chi}^{-+}(\mathbf{q}-\mathbf{Q}, z)\Big],
+    \end{aligned}
+    \label{eq:lab_frame}
+\end{equation}
+where $z = \omega + i\eta$. Including both $\mathbf{q}\pm\mathbf{Q}$ shifts and the chiral cross terms $\mp i(\tilde{\chi}^{xy}-\tilde{\chi}^{yx})$ automatically preserves $\mathrm{SU}(2)$ invariance ($\chi^{xx}_{\mathrm{lab}}=\chi^{yy}_{\mathrm{lab}}=\chi^{zz}_{\mathrm{lab}}$) in the limit $h\to 0$ and in-plane $\mathrm{U}(1)$ symmetry ($\chi^{xx}_{\mathrm{lab}}=\chi^{yy}_{\mathrm{lab}}$) in the ordered phase.
+
+At the saddle-point level, carrying out the Matsubara sum over Eq.~\eqref{eq:Gsp_poles} and exploiting the rank-1 structure of $T_{\mathbf{k}}^{(a)}$ gives (\texttt{\_compute\_local\_bubble\_sp\_for\_p})
+\begin{equation}
+    \begin{aligned}
+        \tilde{\chi}^{AB}_{\mathrm{sp}}(\mathbf{p}, z) &= \frac{1}{2 N_s}\sum_{\mathbf{k}} \sum_{a,b=0}^{3} \frac{g_{aa}g_{bb}\,[n_B(\tilde{\varepsilon}_{\mathbf{k},b}) - n_B(\tilde{\varepsilon}_{\mathbf{k}+\mathbf{p},a})]}{z + \tilde{\varepsilon}_{\mathbf{k}+\mathbf{p},a} - \tilde{\varepsilon}_{\mathbf{k},b}}\\
+        &\qquad\times \langle \mathbf{u}_{\mathbf{k}+\mathbf{p},a} | u^A | \mathbf{u}_{\mathbf{k},b}\rangle \langle \mathbf{u}_{\mathbf{k},b} | u^B | \mathbf{u}_{\mathbf{k}+\mathbf{p},a}\rangle,
+    \end{aligned}
+    \label{eq:chi_sp_code}
+\end{equation}
+summed over all $4\times 4 = 16$ band pairs. At $T=0$, $n_B(\tilde{\varepsilon}) = 0$ for $\tilde{\varepsilon}>0$ and $-1$ for $\tilde{\varepsilon}<0$. For each external momentum $\mathbf{p}$, the Bogoliubov states $(U_{\mathbf{k}+\mathbf{p}}, \varepsilon_{\mathbf{k}+\mathbf{p}})$ are computed once and reused across all frequencies $\omega$.
+
+\subsection{$1/N$ Gaussian fluctuation (RPA) correction}
+
+To capture collective spin-1 magnon modes (two-spinon bound states) and cancel unphysical SP density fluctuations \cite{Dynamical2018Ghioldi,Thermal2024Pomponio}, we expand the effective action $S_{\mathrm{eff}} = S_0 + S_{\mathrm{bos}}$ to quadratic order in the $13$-component auxiliary-field fluctuation vector
+\begin{equation}
+    \begin{aligned}
+        \Delta\vec{\phi}(\mathbf{p}, i\omega) = \big(&\delta W^A_{\mathbf{p},\delta_a},\; \delta\bar{W}^A_{-\mathbf{p},\delta_a},\\
+        &\delta W^B_{\mathbf{p},\delta_a},\; \delta\bar{W}^B_{-\mathbf{p},\delta_a},\; \delta\lambda_{\mathbf{p}}\big)^T,
+    \end{aligned}
+\end{equation}
+where $a\in\{1,2,3\}$. Here
+\begin{equation}
+    \begin{aligned}
+        S_0 &= \int_0^\beta d\tau \biggl[\sum_{\langle ij\rangle,\, r=A,B} J_{ij}\bar{W}^{r\tau}_{ij}W^{r\tau}_{ij} - 2Si\sum_i \lambda_i^\tau\biggr],\\
+        S_{\mathrm{bos}} &= \frac{1}{2}\mathrm{Tr}\ln\!\big[\mathcal{G}^{-1}(\bar{W}, W, \lambda)\big].
+    \end{aligned}
+    \label{eq:S0_Sbos}
+\end{equation}
+Taking the second functional derivative of $S_{\mathrm{eff}}$ at the saddle point defines the $13\times 13$ fluctuation matrix $S^{(2)} = \Pi_0 - \Pi$:
+\begin{itemize}
+    \item \textbf{Bare diagonal matrix $\Pi_0$:} Obtained from the second derivative of $S_0$. In momentum-frequency space, the $12$ bond fields enter $S_0$ as diagonal quadratic terms $\sum_{\mathbf{p},i\omega}\sum_{r,a} J_a \bar{W}^{r,\omega}_{\mathbf{p},\delta_a} W^{r,\omega}_{\mathbf{p},\delta_a}$, whereas the Lagrange multiplier $\lambda$ enters only linearly ($-2Si\lambda$) and thus has zero second derivative. Grouping the $13$ fields into $(3+3+3+3+1)$ blocks $\Delta\vec{\phi}^\dagger = (\delta\bar{\mathbf{W}}^A_{\mathbf{p}},\,\delta\mathbf{W}^A_{-\mathbf{p}},\,\delta\bar{\mathbf{W}}^B_{\mathbf{p}},\,\delta\mathbf{W}^B_{-\mathbf{p}},\,\delta\lambda_{-\mathbf{p}})$ and $\Delta\vec{\phi} = (\delta\mathbf{W}^A_{\mathbf{p}},\,\delta\bar{\mathbf{W}}^A_{-\mathbf{p}},\,\delta\mathbf{W}^B_{\mathbf{p}},\,\delta\bar{\mathbf{W}}^B_{-\mathbf{p}},\,\delta\lambda_{\mathbf{p}})^T$, where $\delta\mathbf{W}^r_{\mathbf{p}} = (\delta W^r_{\mathbf{p},\delta_1}, \delta W^r_{\mathbf{p},\delta_2}, \delta W^r_{\mathbf{p},\delta_3})^T$, gives the $13\times 13$ block-diagonal matrix
+    \begin{equation}
+        \begin{aligned}
+            \Pi_0 &=
+            \begin{pmatrix}
+                \mathbb{J} & 0 & 0 & 0 & 0 \\
+                0 & \mathbb{J} & 0 & 0 & 0 \\
+                0 & 0 & \mathbb{J} & 0 & 0 \\
+                0 & 0 & 0 & \mathbb{J} & 0 \\
+                0 & 0 & 0 & 0 & 0
+            \end{pmatrix}_{13\times 13},\\[4pt]
+            \mathbb{J} &=
+            \begin{pmatrix}
+                J_1 & 0 & 0 \\
+                0 & J_2 & 0 \\
+                0 & 0 & J_3
+            \end{pmatrix}.
+        \end{aligned}
+        \label{eq:Pi0_def}
+    \end{equation}
+    \item \textbf{Polarization bubble matrix $\Pi$:} Obtained from the second derivative of $S_{\mathrm{bos}}$ using $\partial(\mathrm{Tr}\ln M) = \mathrm{Tr}[M^{-1}\partial M]$ and $\partial(M^{-1}) = -M^{-1}(\partial M)M^{-1}$. Since $\mathcal{G}^{-1}$ is strictly linear in the auxiliary fields ($\partial^2\mathcal{G}^{-1}/\partial\phi_{\alpha_1}\partial\phi_{\alpha_2} = 0$), differentiating twice yields a minus sign and a single-loop spinon bubble:
+    \begin{equation}
+        \begin{aligned}
+            \left.\frac{\partial^2 S_{\mathrm{bos}}}{\partial\phi^\dagger_{\alpha_1}\partial\phi_{\alpha_2}}\right|_{\mathrm{sp}}
+            &= -\frac{1}{2}\mathrm{Tr}\!\left[\mathcal{G}^{\mathrm{sp}} v_{L,\alpha_1}\mathcal{G}^{\mathrm{sp}} v_{R,\alpha_2}\right]\\
+            &\equiv -\Pi_{\alpha_1\alpha_2}(\mathbf{p}, i\omega),
+        \end{aligned}
+        \label{eq:Pi_deriv}
+    \end{equation}
+    where $v_\alpha = \partial\mathcal{G}^{-1}/\partial\phi_\alpha$ are the internal vertices.
+\end{itemize}
+In explicit $(3+3+3+3+1)$ block-matrix form, the polarization matrix $\Pi(\mathbf{p}, z)$ and the full $13\times 13$ non-Hermitian fluctuation matrix $S^{(2)}(\mathbf{p}, z) = \Pi_0 - \Pi(\mathbf{p}, z)$ read
+\begingroup
+\setlength{\arraycolsep}{2.5pt}
+\begin{equation}
+    \begin{aligned}
+        \Pi(\mathbf{p}, z) &=
+        \begin{pmatrix}
+            \Pi^{\bar{A}A} & \Pi^{\bar{A}\bar{A}} & \Pi^{\bar{A}B} & \Pi^{\bar{A}\bar{B}} & \boldsymbol{\Pi}^{\bar{A}\lambda} \\
+            \Pi^{AA} & \Pi^{A\bar{A}} & \Pi^{AB} & \Pi^{A\bar{B}} & \boldsymbol{\Pi}^{A\lambda} \\
+            \Pi^{\bar{B}A} & \Pi^{\bar{B}\bar{A}} & \Pi^{\bar{B}B} & \Pi^{\bar{B}\bar{B}} & \boldsymbol{\Pi}^{\bar{B}\lambda} \\
+            \Pi^{BA} & \Pi^{B\bar{A}} & \Pi^{BB} & \Pi^{B\bar{B}} & \boldsymbol{\Pi}^{B\lambda} \\
+            \boldsymbol{\Pi}^{\lambda A} & \boldsymbol{\Pi}^{\lambda\bar{A}} & \boldsymbol{\Pi}^{\lambda B} & \boldsymbol{\Pi}^{\lambda\bar{B}} & \Pi^{\lambda\lambda}
+        \end{pmatrix},\\[6pt]
+        S^{(2)}(\mathbf{p}, z) &=
+        \begin{pmatrix}
+            \mathbb{J}\!-\!\Pi^{\bar{A}A} & -\Pi^{\bar{A}\bar{A}} & -\Pi^{\bar{A}B} & -\Pi^{\bar{A}\bar{B}} & -\boldsymbol{\Pi}^{\bar{A}\lambda} \\
+            -\Pi^{AA} & \mathbb{J}\!-\!\Pi^{A\bar{A}} & -\Pi^{AB} & -\Pi^{A\bar{B}} & -\boldsymbol{\Pi}^{A\lambda} \\
+            -\Pi^{\bar{B}A} & -\Pi^{\bar{B}\bar{A}} & \mathbb{J}\!-\!\Pi^{\bar{B}B} & -\Pi^{\bar{B}\bar{B}} & -\boldsymbol{\Pi}^{\bar{B}\lambda} \\
+            -\Pi^{BA} & -\Pi^{B\bar{A}} & -\Pi^{BB} & \mathbb{J}\!-\!\Pi^{B\bar{B}} & -\boldsymbol{\Pi}^{B\lambda} \\
+            -\boldsymbol{\Pi}^{\lambda A} & -\boldsymbol{\Pi}^{\lambda\bar{A}} & -\boldsymbol{\Pi}^{\lambda B} & -\boldsymbol{\Pi}^{\lambda\bar{B}} & -\Pi^{\lambda\lambda}
+        \end{pmatrix},
+    \end{aligned}
+    \label{eq:S2_block}
+\end{equation}
+\endgroup
+where each bond--bond block $\Pi^{rs}$ ($r,s\in\{A,\bar{A},B,\bar{B}\}$) is a $3\times 3$ matrix over bond indices $a,b\in\{1,2,3\}$, $\boldsymbol{\Pi}^{r\lambda}$ is a $3\times 1$ column vector, $\boldsymbol{\Pi}^{\lambda s}$ is a $1\times 3$ row vector, and $\Pi^{\lambda\lambda}$ is a $1\times 1$ scalar. Inverting $S^{(2)} = \Pi_0 - \Pi$ generates the RPA propagator $D = (\Pi_0 - \Pi)^{-1} = \Pi_0^{-1} + \Pi_0^{-1}\Pi\Pi_0^{-1} + \cdots$, whose poles at $\det(\Pi_0 - \Pi) = 0$ correspond to two-spinon bound states (magnons).
+
+Explicitly, with $\mathbf{k}' = \mathbf{k}+\mathbf{p}$, $\theta_{a}^\pm = \mathbf{k}\cdot\boldsymbol{\delta}_a \pm \tilde{q}_a$, and $\theta_{a}^{\prime\pm} = \mathbf{k}'\cdot\boldsymbol{\delta}_a \pm \tilde{q}_a$, the $13$ right internal vertices $v_{R,\alpha}(\mathbf{k}',\mathbf{k}) = \partial\mathcal{G}^{-1}/\partial\phi_\alpha$ (\texttt{build\_internal\_vertices\_batch}) in the basis \eqref{eq:code_basis} take the explicit $4\times 4$ matrix form
+\begingroup
+\setlength{\arraycolsep}{3pt}
+\begin{equation}
+    \begin{aligned}
+        v_{W^A_a} &= -\frac{J_a}{2}
+        \begin{pmatrix}
+            0 & 0 & e^{-i\theta_a^-} - e^{i\theta_a^{\prime -}} & 0 \\
+            0 & 0 & 0 & e^{i\theta_a^{\prime +}} - e^{-i\theta_a^+} \\
+            0 & 0 & 0 & 0 \\
+            0 & 0 & 0 & 0
+        \end{pmatrix},\\[4pt]
+        v_{\bar{W}^A_a} &= -\frac{J_a}{2}
+        \begin{pmatrix}
+            0 & 0 & 0 & 0 \\
+            0 & 0 & 0 & 0 \\
+            e^{i\theta_a^{\prime -}} - e^{-i\theta_a^-} & 0 & 0 & 0 \\
+            0 & e^{-i\theta_a^+} - e^{i\theta_a^{\prime +}} & 0 & 0
+        \end{pmatrix},\\[4pt]
+        v_{W^B_a} &= -\frac{J_a}{2}
+        \begin{pmatrix}
+            e^{-i\theta_a^-} & 0 & 0 & 0 \\
+            0 & e^{-i\theta_a^+} & 0 & 0 \\
+            0 & 0 & e^{i\theta_a^{\prime -}} & 0 \\
+            0 & 0 & 0 & e^{i\theta_a^{\prime +}}
+        \end{pmatrix},\\[4pt]
+        v_{\bar{W}^B_a} &= +\frac{J_a}{2}
+        \begin{pmatrix}
+            e^{i\theta_a^{\prime -}} & 0 & 0 & 0 \\
+            0 & e^{i\theta_a^{\prime +}} & 0 & 0 \\
+            0 & 0 & e^{-i\theta_a^-} & 0 \\
+            0 & 0 & 0 & e^{-i\theta_a^+}
+        \end{pmatrix},\\[4pt]
+        v_{\lambda} &=
+        \begin{pmatrix}
+            i & 0 & 0 & 0 \\
+            0 & i & 0 & 0 \\
+            0 & 0 & i & 0 \\
+            0 & 0 & 0 & i
+        \end{pmatrix},
+    \end{aligned}
+    \label{eq:internal_vertices}
+\end{equation}
+\endgroup
+while the left vertices $v_{L,\alpha}(\mathbf{k},\mathbf{k}')$ associated with $\Delta\vec{\phi}^\dagger(\mathbf{p}, i\omega)$ are obtained by evaluating Eq.~\eqref{eq:internal_vertices} at $(\mathbf{k},\mathbf{k}')$ and swapping $(W^r, \bar{W}^r)$.
+
+At $T=0$, only the $8$ particle-hole pairs ($a\in\{0,1\}, b\in\{2,3\}$ with $\Delta n = -1$, and $a\in\{2,3\}, b\in\{0,1\}$ with $\Delta n = +1$, all having $g_{aa}g_{bb}=-1$) contribute. Defining the rank-1 matrix-element projections for each channel $p \equiv (\mathbf{k}, a, b)$,
+\begin{equation}
+    \begin{aligned}
+        M^A_p &= \langle \mathbf{u}_{\mathbf{k}',a} | u^A | \mathbf{u}_{\mathbf{k},b}\rangle,\\
+        M^B_p &= \langle \mathbf{u}_{\mathbf{k},b} | u^B | \mathbf{u}_{\mathbf{k}',a}\rangle,\\
+        M^R_{p,j} &= \langle \mathbf{u}_{\mathbf{k}',a} | v_{R,j} | \mathbf{u}_{\mathbf{k},b}\rangle,\\
+        M^L_{p,i} &= \langle \mathbf{u}_{\mathbf{k},b} | v_{L,i} | \mathbf{u}_{\mathbf{k}',a}\rangle,
+    \end{aligned}
+\end{equation}
+and the frequency kernel $c_p(z) = -\frac{\Delta n_p}{2 N_s}(z + \tilde{\varepsilon}_{\mathbf{k}',a} - \tilde{\varepsilon}_{\mathbf{k},b})^{-1}$, the $13\times 13$ polarization matrix $\Pi$ and cross-susceptibility vectors $\Lambda_L, \Lambda_R$ evaluate via matrix multiplications (\texttt{\_compute\_local\_gaussian\_for\_p}):
+\begin{equation}
+    \begin{aligned}
+        \Pi_{ij}(\mathbf{p}, z) &= \sum_p c_p(z)\, M^L_{p,i} M^R_{p,j},\\
+        \Lambda^A_{L,i}(\mathbf{p}, z) &= \sum_p c_p(z)\, M^A_p M^L_{p,i},\\
+        \Lambda^B_{R,j}(\mathbf{p}, z) &= \sum_p c_p(z)\, M^B_p M^R_{p,j}.
+    \end{aligned}
+    \label{eq:Pi_Lambda}
+\end{equation}
+Combining the bare diagonal matrix $\Pi_0$ in Eq.~\eqref{eq:Pi0_def} with $\Pi(\mathbf{p}, z)$ in Eq.~\eqref{eq:Pi_Lambda} yields the $13\times 13$ non-Hermitian fluctuation matrix $S^{(2)}(\mathbf{p}, z) = \Pi_0 - \Pi(\mathbf{p}, z)$. The $1/N$ RPA correction to the local susceptibility is then
+\begin{equation}
+    \tilde{\chi}^{AB}_{\mathrm{fl}}(\mathbf{p}, z) = \Lambda^B_R(\mathbf{p}, z)^T \big[S^{(2)}(\mathbf{p}, z) + \epsilon I_{13}\big]^{-1} \Lambda^A_L(\mathbf{p}, z),
+    \label{eq:chi_fl_code}
+\end{equation}
+where $\epsilon = 10^{-10}$ regularizes the single redundant $\mathrm{U}(1)$ gauge zero mode $\vec{\phi}^R_0(\mathbf{p}, z)$ without altering the physical response because gauge invariance enforces $\Lambda \perp \vec{\phi}_0$ \cite{Dynamical2018Ghioldi}. The implementation includes a built-in diagnostic (\texttt{verify\_gaussian\_identities}) verifying both exact identities: (i) $\|S^{(2)}(\mathbf{p}, z)\vec{\phi}^R_0(\mathbf{p}, z)\| = 0$ and (ii) exact cancellation of the unphysical charge susceptibility $\chi^{\mathrm{sp}}_{\mathrm{ch}} + \chi^{\mathrm{fl}}_{\mathrm{ch}} = 0$ (with $u^{\mathrm{ch}} = I_4$).
+
+\subsection{Execution modes, normalization, and Brillouin-zone path}
+
+Both driver scripts (\texttt{run\_swb\_calculation\_jax.py} and \texttt{run\_spectra\_calculation\_jax.py}) support three unified execution modes controlled by \texttt{-{}-mode}, all normalized to the physical dynamical spin structure factor ($z = \omega + i\eta$) \cite{Thermal2024Pomponio}:
+\begin{equation}
+    S^{\mu\mu}(\mathbf{q}, \omega) =
+    \begin{cases}
+        \dfrac{1}{\pi}\mathrm{Im}\!\left[\chi^{\mathrm{sp}}_{\mu\mu}(\mathbf{q}, z)\right], & \texttt{zero\_temp},\\[6pt]
+        \dfrac{1}{\pi}\dfrac{1}{1 - e^{-\beta\omega}}\mathrm{Im}\!\left[\chi^{\mathrm{sp}}_{\mu\mu}(\mathbf{q}, z)\right], & \texttt{finite\_temp},\\[6pt]
+        \dfrac{1}{\pi}\mathrm{Im}\!\left[\chi^{\mathrm{sp}}_{\mu\mu}(\mathbf{q}, z) + \chi^{\mathrm{fl}}_{II,\mu\mu}(\mathbf{q}, z)\right], & \texttt{gaussian}.
+    \end{cases}
+    \label{eq:three_modes}
+\end{equation}
+Under this physical convention, the total dynamical structure factor $S(\mathbf{q},\omega) = S^{xx}+S^{yy}+S^{zz} = 2S^{xx}+S^{zz}$ satisfies the spin-$1/2$ sum-rule benchmarks $\int d\omega\,\frac{1}{N_s}\sum_{\mathbf{q}} S(\mathbf{q},\omega) \approx 1.5\,S(S+1) = 1.125$ at the SP level and $\approx 1.2\,S(S+1) = 0.90$ with $1/N$ Gaussian fluctuations \cite{Dynamical2018Ghioldi}. (Note that Eq.~(6) of Ref.~\cite{Dynamical2018Ghioldi} omits the factor of $\frac{1}{2}$ in $\mathcal{J}_s$, resulting in intensities $4\times$ larger than the physical convention of Ref.~\cite{Thermal2024Pomponio} used in Eq.~\eqref{eq:three_modes}.) Finally, the dispersion and spectra are evaluated along the high-symmetry path $X \to M \to \Gamma \to K' \to M \to Y \to K$ with path lengths measured in Cartesian reciprocal space (\texttt{lattice\_utils.py}).
+
+
+
+\newpage
+\bibliography{ref}
+\bibliographystyle{apsrev4-1}
+\end{document}
+
